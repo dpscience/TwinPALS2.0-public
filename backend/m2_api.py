@@ -45,7 +45,7 @@ def register(app,store,manager,controls,require_shared_idle):
                         selected=(prefix[0],[a[:,1].copy() if d[0]&4 else np.empty(0) for a,d in zip(snapshot.analog,ds)],snapshot.header);break
                     if prefix[0]>=4095:break
             if selected:break
-        if selected is None:return dict(title='Digitizer input · no accepted photoelectrons',xLabel='Time after gamma emission (ns)',yLabel='Voltage (mV)',series=[])
+        if selected is None:return dict(title='Digitizer input · no accepted photoelectrons',xLabel='Time after primary emission (ns)',yLabel='Voltage (mV)',series=[])
         event,onsets,header=selected;responses=header['analog_response']
         active=[(a,r,c) for a,r,c in zip(onsets,responses,p['channels']) if len(a)]
         bandwidth=p['digitization']['input_bandwidth_MHz'];tau=1000/(2*np.pi*bandwidth) if bandwidth else 0.
@@ -56,7 +56,7 @@ def register(app,store,manager,controls,require_shared_idle):
         for ch,(a,r,c) in enumerate(zip(onsets,responses,p['channels'])):
             y=evaluate(a,r,x-c['cable_delay_ns'],filter_tau_ns=tau,event=event)*10**(-c['attenuation_dB']/20)
             series.append(dict(name='Channel '+'AB'[ch],color=('#198f8c','#9870ca')[ch],points=np.column_stack((x,y)).tolist()))
-        return dict(title=f'Digitizer input · event {event}',xLabel='Time after gamma emission (ns)',yLabel='Voltage (mV)',series=series,
+        return dict(title=f'Digitizer input · event {event}',xLabel='Time after primary emission (ns)',yLabel='Voltage (mV)',series=series,
             levels=[dict(y=-rail,label='Negative rail'),dict(y=rail,label='Positive rail')],
             explanation=dict(text='Actual analog pulse from the selected M1 stream.\n- Includes its complete PMT response; M2 applies only attenuation, cable delay and the chosen input bandwidth.\n- This isolated event is a preview, not a bound on future pile-up. Source overlap, lifetime, noise and sampling are applied during the M2 run.'))
 

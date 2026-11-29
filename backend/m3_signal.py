@@ -176,6 +176,8 @@ def provenance(meta, features, isotope):
     if not pa or not pb:category='unresolved'
     elif len(pa)>1 or len(pb)>1:category='pileup_same_decay' if len(decays)==1 else 'pileup_multiple_decays'
     elif pa[0]['decay']!=pb[0]['decay']:category='accidental'
+    elif isotope=='bi207':
+        category='same_primary' if (pa[0]['role'],pa[0]['record'])==(pb[0]['role'],pb[0]['record']) else 'correlated'
     elif pa[0]['role']!=pb[0]['role']:category='correlated'
     else:
         a=set(pa[0].get('primary_ids',[]));b=set(pb[0].get('primary_ids',[]))
@@ -191,7 +193,9 @@ def provenance(meta, features, isotope):
     origin='unknown' if not kinds else next(iter(kinds)) if len(kinds)==1 else 'mixed'
     scatter_mask=0
     for p in allp:scatter_mask |= p.get('scatter_mask',0)
-    return dict(category=category,subtype=subtype_key(isotope,CATEGORIES.index(category),counts[0]+counts[1]),contributions=counts,origin=origin,scatter_mask=scatter_mask,selected=selected,all_contributions=meta['pulses'],
+    from .bi207 import contribution_key
+    subtype=contribution_key(category,selected) if isotope=="bi207" else subtype_key(isotope,CATEGORIES.index(category),counts[0]+counts[1])
+    return dict(category=category,subtype=subtype,contributions=counts,origin=origin,scatter_mask=scatter_mask,selected=selected,all_contributions=meta['pulses'],
                 attribution='Conservative temporal overlap; no unique CF cause assigned for superposition.')
 
 

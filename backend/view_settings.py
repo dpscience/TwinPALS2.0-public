@@ -15,7 +15,7 @@ class ViewModel(BaseModel):
 class Selection(ViewModel):
     basis: Literal['crystal','anode']='anode'
     detector: Literal['all','A','B']='all'
-    primary: Literal['all','na22_prompt','na22_annihilation','co60_1173','co60_1332']='all'
+    primary: Literal['all','na22_prompt','na22_annihilation','co60_1173','co60_1332','bi207_gamma','bi207_associated']='all'
     category: Literal['all','interaction','transmission','miss']='all'
     origin: Literal['all','none','scintillation','cherenkov','mixed']='all'
     reflection_scope: Literal['reflections','cathode_reflections']='reflections'
@@ -54,7 +54,7 @@ class DetectorInset(ViewModel):
     contributions: bool=False
     tab: Literal['current','map','persistence','arrivals']='current'
     detector: Literal['A','B']='A'
-    primary: Literal['all','na22_prompt','na22_annihilation','co60_1173','co60_1332']='all'
+    primary: Literal['all','na22_prompt','na22_annihilation','co60_1173','co60_1332','bi207_gamma','bi207_associated']='all'
 
 class CurveImport(ViewModel):
     decimalComma: bool=False

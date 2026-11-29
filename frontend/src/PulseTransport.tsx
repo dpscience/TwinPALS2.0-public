@@ -7,7 +7,8 @@ import {ArrowRight,AudioWaveform,GitBranch,Layers3,Route,ScanLine,Zap} from 'luc
 import {Help} from './Fields';
 import {OriginBadge,lightNames} from './LightOrigin';
 import {Modal} from './Modal';
-import {categoryNames,type LifetimeWave,type PulseRoute} from './m3types';
+import {contributionName} from './ContributionGraphic';
+import {type LifetimeWave,type PulseRoute} from './m3types';
 import {primaryName} from './LifetimeContext';
 
 const componentLabel=(value:string)=>({'Sample left_foil':'Left source foil','Sample right_foil':'Right source foil','Sample left_sample':'Left sample','Sample right_sample':'Right sample'}[value]??value);
@@ -74,7 +75,7 @@ function ChannelPath({wave,i,hold,pick,choose}:{wave:LifetimeWave|null;i:number;
    <label><span>Decay</span><select aria-label={'Channel '+ch+' transport contributor'} value={selected} disabled={choices.length<2}
     onPointerDown={choices.length>1?hold:undefined} onChange={e=>select(Number(e.target.value),0)}>
     {!choices.length&&<option value={0}>{empty}</option>}
-    {choices.map(({pulse},j)=><option key={j} value={j} title={'Record '+pulse.record.toLocaleString()+' · '+(lightNames[pulse.light_origin]??pulse.light_origin)}>{pulse.decay.toLocaleString()} · {primaryName(wave?.primary_roles,pulse.role)} · #{pulse.record.toLocaleString()}</option>)}
+    {choices.map(({pulse},j)=><option key={j} value={j} title={'Record '+pulse.record.toLocaleString()+' · '+(lightNames[pulse.light_origin]??pulse.light_origin)}>{pulse.decay.toLocaleString()} · {primaryName(wave?.primary_roles,pulse.role,pulse)} · #{pulse.record.toLocaleString()}</option>)}
    </select></label>
    <label><span>Path</span><select aria-label={'Channel '+ch+' recorded branch'} value={pathIndex} disabled={routes.length<2}
     onPointerDown={routes.length>1?hold:undefined} onChange={e=>select(selected,Number(e.target.value))}>
@@ -92,7 +93,7 @@ export const PulseTransport=memo(function PulseTransport({wave,hold}:{wave:Lifet
  const [picks,setPicks]=useState<(Choice|null)[]>([null,null]);
  const lanes=(sample:LifetimeWave|null,holdPreview?:()=>void)=>[0,1].map(i=><ChannelPath key={i} i={i} wave={sample}
   pick={picks[i]} hold={holdPreview} choose={value=>setPicks(previous=>previous.map((choice,ch)=>ch===i?value:choice))}/>);
- const category=wave?categoryNames[wave.truth.category]:'No pair selected';
+ const category=wave?contributionName(wave.truth.category,wave.primary_roles?.includes('bi207_gamma')?"bi207":undefined):'No pair selected';
  return <aside className="m3-transport-panel" aria-label="Selected pulse transport">
   <header><div className="m3-path-title"><Route size={16}/><h3>Pulse transport</h3><Help text={explanation}/></div>
    <strong className="m3-pair-id">{wave?'Pair '+wave.id.toLocaleString():'Selected pair'}</strong>
@@ -101,7 +102,7 @@ export const PulseTransport=memo(function PulseTransport({wave,hold}:{wave:Lifet
   </header>
   <div className="m3-wide-path">{lanes(wave,hold)}</div>
   {detail&&<Modal wide title={'Pulse transport · pair '+detail.id.toLocaleString()} close={()=>setDetail(null)}>
-   <p className="m3-path-dialog-class">{categoryNames[detail.truth.category]}</p><div className="m3-path-dialog">{lanes(detail)}</div>
+   <p className="m3-path-dialog-class">{contributionName(detail.truth.category,detail.primary_roles?.includes('bi207_gamma')?"bi207":undefined)}</p><div className="m3-path-dialog">{lanes(detail)}</div>
   </Modal>}
  </aside>;
 });

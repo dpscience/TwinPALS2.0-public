@@ -40,7 +40,26 @@
 .m2-database{display:grid;grid-template-columns:180px 305px minmax(0,1fr);min-height:0;flex:1;background:white;overflow:hidden}
 .m2-database .material-categories{display:flex;flex-direction:column;min-height:0;background:#f5f3f9;padding:20px 10px;border-right:1px solid #e0e3ec}.m2-database .material-categories h2{display:flex;gap:10px;align-items:center;font-size:13px;color:#78658e;margin:4px 8px 25px}.m2-database .material-categories nav{display:flex;flex-direction:column;gap:7px}.m2-database .material-categories nav button{border:0;background:none;justify-content:space-between;font-size:12px;padding:13px 10px}.m2-database .material-categories nav button.active{background:#e8e1f1;color:#685285}.m2-db-actions{margin-top:auto;display:flex;flex-direction:column;gap:8px}.m2-db-actions small{font:10px ui-monospace,monospace;padding:12px;color:#8c8b9a}
 .m2-component-list{display:flex;flex-direction:column;min-height:0;background:#fbfcfe;border-right:1px solid #dfe6ee;padding:18px 12px;gap:15px}.m2-component-list header{display:flex;justify-content:space-between;align-items:center;gap:12px}.m2-component-list h2{font-size:13px;margin:0;white-space:nowrap}.m2-component-list header button{font-size:11px}.m2-component-list>[role=list]{overflow:auto;min-height:0;flex:1;display:flex;flex-direction:column;gap:7px}.m2-component-list>[role=list]>button{display:flex;flex-direction:column;align-items:flex-start;white-space:normal;text-align:left;padding:14px 10px;gap:9px;border:1px solid transparent;background:none;flex:none}.m2-component-list>[role=list]>button.selected{border-color:#c3dedb;background:#ebf5f3}.m2-component-list strong{font-size:12px;font-weight:500}.m2-component-list span{font-size:10px;color:#8a9aaa}.m2-component-list .material-status{font-size:9px!important}
-.m2-component-editor{display:flex;flex-direction:column;min-height:0;min-width:0}.m2-component-editor>header{display:flex;align-items:center;justify-content:space-between;padding:24px;border-bottom:1px solid #e2e8ef;gap:12px;flex:none}.m2-component-editor h2{margin:8px 0 0}.m2-component-scroll{padding:24px;overflow:auto;min-height:0;flex:1}.m2-component-scroll>fieldset{max-width:980px}.m2-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 20px}.m2-mode{border:1px solid #e0e8ed;border-radius:7px;padding:16px;margin-bottom:14px;background:#fcfdfd}.m2-reference{border-top:1px solid #e5ebf1;padding-top:18px;margin-top:18px}.m2-reference textarea{min-height:70px}.m2-component-editor>footer{display:flex;justify-content:flex-end;gap:10px;padding:12px 22px;border-top:1px solid #dfe6ee}.m2-workbench .muted{font-size:11px;color:#899baa}.m2-workbench .info-box{font-size:11px;line-height:1.6;padding:12px;background:#edf5f7;border-radius:6px;color:#587e90}.m2-workbench .error-text{font-size:11px;color:#a55c54}
+.m2-component-editor{display:flex;flex-direction:column;min-height:0;min-width:0}.m2-component-editor>header{display:flex;align-items:center;justify-content:space-between;padding:24px;border-bottom:1px solid #e2e8ef;gap:12px;flex:none}.m2-component-editor h2{margin:8px 0 0}.m2-component-scroll{padding:24px;overflow:auto;min-height:0;flex:1}.m2-component-scroll>fieldset{max-width:980px}.m2-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 20px}.m2-mode{border:1px solid #e0e8ed;border-radius:7px;padding:16px;margin-bottom:14px;background:#fcfdfd}.m2-reference{border-top:1px solid #e5ebf1;padding-top:18px;margin-top:18px}.m2-reference textarea{min-height:70px}.m2-component-editor>footer{display:flex;justify-content:flex-end;gap:10px;padding:12px 22px;border-top:1px solid #dfe6ee}.m2-workbench .muted{font-size:11px;color:#899baa}.m2-workbench .info-box{font-size:11px;line-height:1.6;padding:12px;background:#edf5f7;border-radius:6px;color:#587e90}
+.m2-nuclear-timing {
+  display: grid;
+  gap: 12px;
+}
+.m2-nuclear-timing-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.m2-nuclear-timing-heading h3,
+.m2-nuclear-timing .info-box {
+  margin: 0;
+}
+.m2-nuclear-timing-heading .readonly-badge {
+  max-width: 100%;
+  white-space: normal;
+}
+.m2-workbench .error-text{font-size:11px;color:#a55c54}
 @media(max-width:1200px){.m2-setup-layout,.m2-simulation-layout{grid-template-columns:minmax(0,1fr) 350px}.m2-setup-preview{padding:20px;gap:16px}.m2-preview-heading h1{font-size:21px}.m2-pipeline{flex-wrap:wrap}.m2-database{grid-template-columns:150px 250px minmax(0,1fr)}.m2-component-editor>header{flex-wrap:wrap;padding:16px}.m2-component-scroll{padding:18px}.m2-form-grid{gap:0 12px}}
 .m2-analysis .analysis-cell .plot-heading h3{visibility:visible}
 

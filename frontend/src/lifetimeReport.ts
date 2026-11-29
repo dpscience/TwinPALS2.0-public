@@ -7,7 +7,7 @@ import type {SpectrumDirection,SpectrumComparison} from './m3types';
 import {subtypeFor,subtypeKeys} from './spectrumSubtypes';
 import {contributionExample,contributionName,traceColor,traceColors} from './ContributionGraphic';
 import {transportGroups} from './RecordedSetup';
-import {categoryHelp,gateReason,type SourceStream,type LifetimeData,type LifetimeViews} from './m3types';
+import {recordedBi207Timing,categoryHelp,gateReason,type SourceStream,type LifetimeData,type LifetimeViews} from './m3types';
 import {chosenClasses,displaySettings,directionNames} from './lifetimeEditing';
 import {measurementTime} from './measurementTime';
 import {reportIcon,reportCitation,reportHeader,reportMetrics,reportStyle} from './reportLayout';
@@ -16,6 +16,7 @@ import {downloadBlob} from './Plot';
 export function saveLifetimeReport(data:LifetimeData,view:LifetimeViews,headers:{streams:SourceStream[]}){
  const profile=data.profile;
  const streams=headers.streams.map(stream=>({name:stream.name,source:stream.source,digitizer:stream.digitizer,
+  activity_Bq:stream.activity_Bq,biTiming:stream.source==='bi207'?recordedBi207Timing(stream):undefined,
   acquisition:stream.acquisition,lifetimes:stream.lifetimes,groups:transportGroups(stream.inputs??[])}));
  const isotope=streams[0]?.source;
  const comparison=(data as LifetimeData & {comparison?:{comparisons:Record<string,SpectrumComparison>;all_paths?:Record<string,SpectrumComparison>}}).comparison;
@@ -64,10 +65,11 @@ function table(parent,title,head,rows){
 }
 const setup=$('acquisition');
 for(const stream of p.streams){
- const detector=stream.digitizer,source=stream.source==='na22'?'Na-22':stream.source==='co60'?'Co-60':stream.source;
- table(setup,'Recording',['Property','Recorded value'],[['Stream',stream.name],['Source',source],['Digitizer',detector?.name],['Samples',detector?.samples],['Sampling rate',detector?.rate_GSps==null?null:fmt(detector.rate_GSps)+' GS/s']]);
+ const detector=stream.digitizer,source=stream.source==='na22'?'Na-22':stream.source==='co60'?'Co-60':stream.source==='bi207'?'Bi-207':stream.source;
+ table(setup,'Recording',['Property','Recorded value'],[['Stream',stream.name],['Source',source],['Activity',stream.activity_Bq==null?null:fmt(stream.activity_Bq)+' Bq'],['Digitizer',detector?.name],['Samples',detector?.samples],['Sampling rate',detector?.rate_GSps==null?null:fmt(detector.rate_GSps)+' GS/s']]);
  if(stream.source==='co60')setup.append(el('p','Co-60 prompt cascade · 1173 and 1332 keV'));
- table(setup,'Simulated lifetime components',['Component','Lifetime','Intensity','Distribution'],(stream.lifetimes??[]).map(c=>[c.name,fmt(c.tau_ns*1000)+' ps',fmt(100*c.intensity)+'%',c.distribution]));
+ if(stream.source==='bi207')setup.append(el('p',stream.biTiming+' · 1633.4 keV isomer half-life 0.806 s'));
+ if(stream.source==='na22')table(setup,'Simulated lifetime components',['Component','Lifetime','Intensity','Distribution'],(stream.lifetimes??[]).map(c=>[c.name,fmt(c.tau_ns*1000)+' ps',fmt(100*c.intensity)+'%',c.distribution]));
  for(const group of stream.groups){const a=group.apparatus;if(!a)continue;
   table(setup,'Source and samples · '+group.roles.join(' / '),['Property','Recorded value'],Object.entries(a.source||{}));
   const A=a.detectors?.A||{},B=a.detectors?.B||{};

@@ -70,7 +70,7 @@ function Contributions({available,comparison,view,patch,visible,toggle,select,di
     <i style={{background:traceColors[k]}}/><span>{contributionName(k,isotope)}</span></label>
     <Help scrollWithin=".m3-contrib-scroll" text={help.text} ariaLabel={'Explain '+contributionName(k,isotope)}><ContributionSketch kind={k} direction={direction} isotope={isotope}/></Help></div>
    <div className="m3-class-summary"><ContributionGraphic kind={k}/><StageCounts stages={comparison?.stages} kind={k} filtered={!!comparison?.filter_active}/></div>
-   {children.length>0&&<div className="m3-subtypes" data-parent={k}><h4>Subtypes <small>Gamma energies (keV)</small></h4>
+   {children.length>0&&<div className="m3-subtypes" data-parent={k}><h4>Subtypes <small>{isotope==='bi207'?'Emissions · transitions in keV':'Gamma energies (keV)'}</small></h4>
     {children.map((sub,i)=><div className="m3-subtype" key={sub} data-spectrum-trace={sub} data-lit={active===sub}>
      {subtypeFor(sub)?.facet&&subtypeFor(sub)?.facet!==(i?subtypeFor(children[i-1])?.facet:undefined)&&<h5>{subtypeFor(sub)?.facet}</h5>}
      <div className="m3-class-title"><label><input type="checkbox" checked={visible.includes(sub)} aria-label={contributionName(sub,isotope)} onChange={()=>toggle(sub)}/>
@@ -82,10 +82,10 @@ function Contributions({available,comparison,view,patch,visible,toggle,select,di
  <Field label="Scattering in overlays" help="Restrict class traces to a recorded scattering history. Percentages still refer to all directional pairs at that stage."><select value={view.scatter} onChange={e=>patch({scatter:e.target.value})}>{Object.entries(scatterNames).map(([key,name])=><option key={key} value={key}>{name}</option>)}</select></Field></div></div></>;
 }
 
-function curves(hist:SpectrumHistogram|undefined,low:number,step:number,visible:string[],selected:string[]){
+function curves(hist:SpectrumHistogram|undefined,low:number,step:number,visible:string[],selected:string[],isotope?:string){
  return visible.map(key=>{
   const bins=key==='superimposed'?(hist?superimposedBins(hist,selected,k=>subtypeFor(k)?.parent):[]):(key==='total'?hist?.bins:hist?.layers[key]??hist?.sublayers?.[key])??[];
-  return {key,name:traceLabel(key),color:traceColor(key),dashed:key!=='total'&&key!=='superimposed',
+  return {key,name:traceLabel(key,isotope),color:traceColor(key),dashed:key!=='total'&&key!=='superimposed',
    points:bins.map(([index,count]):[number,number]=>[low+(index+.5)*step,count])};
  });
 }
@@ -94,7 +94,7 @@ type SpectraProps={data:(AnalysisData&{display:SpectrumDisplay})|null;direction:
 export function SpectraPlots({data,direction,selectDirection,view,patch,channels,headrooms,isotope,onReset,onResetAll,stalePlots}:SpectraProps){
  const [showClasses,setShowClasses]=useState(false),[phsChannel,setPhsChannel]=useState('A');
  const comparison=data?.comparisons[direction];
- const available=data?.categories??classKeys.filter(c=>c!=='annihilation_pair'||isotope!=='co60');
+ const available=data?.categories??classKeys.filter(c=>c!=='annihilation_pair'||isotope==='na22');
  const keysForSource=subtypeKeys(isotope,Object.keys(comparison?.stages[0].subclasses??{}));
  const subtypes=(view.subtype_overlays??[]).filter(k=>keysForSource.includes(k));
  const visible=[...(view.show_total===false?[]:['total']),...(view.show_superimposed?['superimposed']:[]),...(view.individual?chosenClasses(view).filter(k=>available.includes(k)):[]),...subtypes];
@@ -110,7 +110,7 @@ export function SpectraPlots({data,direction,selectDirection,view,patch,channels
  };
  const active=comparison?.filter_active??roles[direction].some(pair=>pair.some((role,i)=>channels[i][role].area.enabled||channels[i][role].shape.enabled));
  const adc=data?.adc_heights??headrooms;
- const legend=(expanded:boolean)=><SpectrumLegend source={expanded?'Expanded':'Legend'} available={[...available,...subtypes]} visible={visible} toggle={toggle}/>;
+ const legend=(expanded:boolean)=><SpectrumLegend isotope={isotope} source={expanded?'Expanded':'Legend'} available={[...available,...subtypes]} visible={visible} toggle={toggle}/>;
  // The visible histogram keeps its measured bin edges while the replacement is prepared.
  const measured=data?.display??view;
  const plots=['Lifetime','Pulse height A','Pulse height B'].flatMap((title,row)=>{
@@ -124,7 +124,7 @@ export function SpectraPlots({data,direction,selectDirection,view,patch,channels
    const disabled=col===1&&!active,h=disabled?undefined:hist?.[col],name=title+' · '+heading;
    const outside=lifetime&&comparison?comparison.stages[col].phs[0].counts-comparison.stages[col].lifetime.counts:0;
    const help=lifetime?spectrumHelp[direction]:'Channel '+'AB'[i]+' pulse heights of the same directional pairs over all time differences. Shaded bands show the current Start and Stop windows.';
-   return <ComparisonPlot key={row+'-'+col} activityKey={activityKey} hist={h} low={lo} step={step} visible={visible} title={name} help={help+(col?' Each pair retains the area and rise/fall decisions in effect when it was measured.':' CF, clipping policy and Start/Stop height assignments apply before optional area and rise/fall gates.')}
+   return <ComparisonPlot isotope={isotope} key={row+'-'+col} activityKey={activityKey} hist={h} low={lo} step={step} visible={visible} title={name} help={help+(col?' Each pair retains the area and rise/fall decisions in effect when it was measured.':' CF, clipping policy and Start/Stop height assignments apply before optional area and rise/fall gates.')}
     histogram binWidth={step} circles={lifetime} yMax={max} log={lifetime} domain={domain} locked={disabled||!lifetime}
     timeViewport={lifetime?{limits:timeLimits,change:time_view=>patch({time_view})}:undefined}
     tools={<SpectrumRange title={name} channel={lifetime?undefined:i} adc={adc[i]} domain={domain} view={view} patch={patch}/>}
@@ -141,14 +141,14 @@ export function SpectraPlots({data,direction,selectDirection,view,patch,channels
  {legend(false)}{showClasses&&<Modal title="Spectrum contributions" close={()=>setShowClasses(false)}><div className="m3-contrib-dialog">{list}</div></Modal>}</div>;
 }
 
-type ComparisonPlotProps=Omit<React.ComponentProps<typeof LifetimePlot>,'points'|'traces'>&{hist?:SpectrumHistogram;low:number;step:number;visible:string[]};
-function ComparisonPlot({hist,low,step,visible,...props}:ComparisonPlotProps){
+type ComparisonPlotProps=Omit<React.ComponentProps<typeof LifetimePlot>,'points'|'traces'>&{isotope?:string;hist?:SpectrumHistogram;low:number;step:number;visible:string[]};
+function ComparisonPlot({hist,low,step,visible,isotope,...props}:ComparisonPlotProps){
  const keys=visible.join(',');
  const {active}=useContext(SpectrumHover);
  const preview=active&&!visible.includes(active)?active:null;
  const traces=useMemo(()=>{
   const shown=keys?keys.split(','):[];
-  return curves(hist,low,step,preview?[...shown,preview]:shown,shown);
- },[hist,low,step,keys,preview]);
+  return curves(hist,low,step,preview?[...shown,preview]:shown,shown,isotope);
+ },[hist,low,step,keys,preview,isotope]);
  return <LifetimePlot {...props} traces={traces} points={emptyPoints}/>;
 }

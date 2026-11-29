@@ -216,7 +216,7 @@ class Acquisition:
         if not self.adc:return profile
         return {**profile,'channels':[{**c,'polarity':self.adc[file][i]['polarity']} for i,c in enumerate(profile['channels'])]}
 
-    def _record(self,offsets,rows,direction,reasons,file):
+    def _record(self,offsets,rows,direction,reasons,file,subtypes=None):
         n=len(rows)
         if not n:return
         with self.lock:
@@ -225,7 +225,7 @@ class Acquisition:
             accepted=direction>=0
             timings=np.empty(np.count_nonzero(accepted),dtype=TIMING)
             dt=rows['values'][:,1,4]-rows['values'][:,0,4]
-            self.comparison.append(rows,direction,reasons,dt,self.profile['channels'])
+            self.comparison.append(rows,direction,reasons,dt,self.profile['channels'],subtypes)
             timings['dt']=np.where(direction==1,-dt,dt)[accepted];timings['d']=direction[accepted]
             for key,source in [('c','category'),('o','origin'),('s','scatter')]:timings[key]=rows[source][accepted]
             self.timings.write(timings.tobytes());self.timing_count+=len(timings)
@@ -242,7 +242,8 @@ class Acquisition:
         rows=scalar_rows(items,CATEGORIES,ORIGINS)
         directions=np.array([DIRECTIONS.index(r['direction']) if r['direction'] else -1 for r in items],dtype='i1')
         reasons=np.array([[REASONS.index(g[1]) for g in r['gates']] for r in items],dtype='u1')
-        self._record([r['offset'] for r in items],rows,directions,reasons,file)
+        self._record([r['offset'] for r in items],rows,directions,reasons,file,
+                     [r['truth']['subtype'] for r in items] if self.comparison.isotope=='bi207' else None)
 
     def _enrich(self,reader,meta,cache,transport=None):
         transport=transport or reader.transport
@@ -336,7 +337,7 @@ class Acquisition:
                 reader=open_snapshot(path,self.file_limits[file])
                 try:
                     if reader.header!=self.headers[file]:raise ValueError('Pulse stream changed after input selection.')
-                    if reader.limit>=8*1024*1024 and lifetime_library() is not None:
+                    if reader.header['isotope']!='bi207' and reader.limit>=8*1024*1024 and lifetime_library() is not None:
                         self._native(reader,file,base,cancel)
                     else:self._scalar(reader,file,base,cancel)
                     base+=reader.limit;self.bytes=base

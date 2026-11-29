@@ -55,7 +55,7 @@ def read_scalar(reader,analysis,workers,cancel,progress,start=None,prior_truth=N
 
 def read_stream(reader,analysis,workers,cancel,progress):
     lib=library()
-    if lib is None or not hasattr(lib,'tp_pulse_monitor_batch'):
+    if reader.header['isotope']=='bi207' or lib is None or not hasattr(lib,'tp_pulse_monitor_batch'):
         return read_scalar(reader,analysis,workers,cancel,progress)
     ptr=ct.c_void_p
     monitor=lib.tp_pulse_monitor_batch

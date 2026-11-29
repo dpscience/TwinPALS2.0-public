@@ -19,6 +19,6 @@ const origins:Record<string,[string,string]>={
  mixed:['#7750b8','#bc418a'],
 };
 export function originSeriesColor(primary:string,origin:string){
- const second=primary==='na22_annihilation'||primary==='co60_1332';
+ const second=primary==='na22_annihilation'||primary==='co60_1332'||primary==='bi207_associated';
  return origins[origin]?.[second?1:0]??'#198f8c';
 }

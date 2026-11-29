@@ -199,5 +199,5 @@ def resolve_profile(raw, materials):
     response=[operating_point(entries[d['pmt_id']],d['pmt_hv_V'],d['pmt_load_ohm'],d['pmt_polarity'],
                               d.get('pmt_shape_factor', 1.) if d.get('pmt_shape_enabled') else 1.) for d in profile['detectors']]
     resolved={'source':profile['source'],'physics':dict(profile['physics']),'events':run['events'],'seed':run['seed'],'threads':threads,'analog_response':response,
-              'source_profile':source_profile,'source_geometry':source_geometry,'detectors':detectors,'blocks':blocks,'output':{'trajectory_sample_limit':run['trajectory_sample_limit'],'optical_tracks_per_detector':run['optical_tracks_per_detector']}}
+              'source_profile':source_profile,'bi207_zero_lifetime':profile.get('bi207_zero_lifetime', False),'source_geometry':source_geometry,'detectors':detectors,'blocks':blocks,'output':{'trajectory_sample_limit':run['trajectory_sample_limit'],'optical_tracks_per_detector':run['optical_tracks_per_detector']}}
     return resolved,list(dict.fromkeys(warnings))

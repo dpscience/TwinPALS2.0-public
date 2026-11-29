@@ -23,7 +23,7 @@ export function ContributionShares({isotope,comparison,categories}:Props){
  const {active}=useContext(SpectrumHover);
  const [open,setOpen]=useState<string[]>([]);
  const stages=comparison?.stages;
- const parents=categories??classKeys.filter(k=>k!=='annihilation_pair'||isotope!=='co60');
+ const parents=categories??classKeys.filter(k=>k!=='annihilation_pair'||isotope==='na22');
  const children=subtypeKeys(isotope,Object.keys(stages?.[0].subclasses??{}));
  function row(key:string,parent:boolean,canExpand:boolean){
   const expanded=open.includes(key), name=contributionName(key,isotope);
@@ -39,7 +39,7 @@ export function ContributionShares({isotope,comparison,categories}:Props){
    })}</div>;
  }
  return <section className="m3-settings-section m3-share-chart"><h3><ChartNoAxesColumn size={15}/>Contribution shares <Help text="The two bars share a 0–100% scale. Each percentage uses all directional pairs in its own filter stage. Expand a class to compare its subtypes. Hover or focus a row to identify its trace in the plots."/></h3>
-  <div className="m3-share-head"><span>Gamma energies (keV)</span><b>Before filters</b><b>{comparison&&!comparison.filter_active?'Filters off':'After filters'}</b></div>
+  <div className="m3-share-head"><span>{isotope==='bi207'?'Emissions · transitions in keV':'Gamma energies (keV)'}</span><b>Before filters</b><b>{comparison&&!comparison.filter_active?'Filters off':'After filters'}</b></div>
   {parents.map(k=>{
    const sub=children.filter(s=>subtypeFor(s)?.parent===k);
    return <div className="m3-share-group" key={k}>{row(k,true,sub.length>0)}{open.includes(k)&&sub.map(s=>row(s,false,false))}</div>;

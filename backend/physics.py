@@ -36,9 +36,11 @@ def source_profiles():
              limitations=common+["Ideal unperturbed E2–E2 angular correlation p(μ)=10/21·(1+μ²/8+μ⁴/24).", "First gamma defines time zero; intermediate-level delay has mean 1.060 ps. Minor branches omitted. No material positron lifetime."],
              references=[dict(title="LNHB DDEP Co-60 decay data",url="https://www.lnhb.fr/nuclides/Co-60_tables.pdf"),dict(title="NNDC adopted Ni-60 levels",url="https://www.nndc.bnl.gov/ensnds/60/Ni/adopted.pdf"),dict(title="ORTEC Co-60 angular correlation",url="https://www.ortec-online.com/-/media/ametekortec/third-edition-experiments/19-gamma-ray-decay-scheme-angular-correlation-60co.pdf")]),
     ]
+    from .bi207 import source_profile
+    values.append(source_profile())
     for source in values:
         source["compton_edges_keV"] = [compton_edge(e) for e in source["gamma_lines_keV"]]
         source["level_mean_lifetime_ps"] = source["level_half_life_ps"] / math.log(2)
-        source["data_revision"] = "DDEP + NNDC adopted data reviewed 2026-10-17"
+        source["data_revision"] = ("ENSDF 2011 evaluation · reviewed 2026-11-29" if source["id"]=="bi207" else "DDEP + NNDC adopted data reviewed 2026-10-17")
     return values
 

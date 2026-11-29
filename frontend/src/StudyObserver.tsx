@@ -24,7 +24,7 @@ const modules=['','Detector response','Digitizer acquisition','Lifetime spectrum
 const phase=(name:string)=>name.slice(0,1).toUpperCase()+name.slice(1);
 const percent=(value:number)=>(100*value).toLocaleString(undefined,{maximumFractionDigits:1})+'%';
 const format=(v:unknown)=>typeof v==='number'?v.toLocaleString(undefined,{maximumFractionDigits:3}):String(v??'—');
-const primaries:Record<string,string>={na22_prompt:'Na-22 · 1275 keV',na22_annihilation:'Na-22 · 511 keV pair',co60_1173:'Co-60 · 1173 keV',co60_1332:'Co-60 · 1332 keV'};
+const primaries:Record<string,string>={na22_prompt:'Na-22 · 1275 keV',na22_annihilation:'Na-22 · 511 keV pair',bi207_gamma:'Bi-207 · nuclear photons',bi207_associated:'Bi-207 · associated emissions',co60_1173:'Co-60 · 1173 keV',co60_1332:'Co-60 · 1332 keV'};
 const underway=(r:Run)=>['running','cancelling'].includes(r.status);
 const finished=(r:Run)=>['completed','partial'].includes(r.status);
 const elapsed=(ns:number)=>ns<1e6?format(ns/1000)+' µs':ns<1e9?format(ns/1e6)+' ms':format(ns/1e9)+' s';
@@ -104,7 +104,7 @@ function SaveResult({path,name,label}:{path:string;name:string;label:string}){
 function setupSummary(d:Detail){
   if(d.run.module===1){
     const source=d.profile.source;
-    return source==='na22'?'Na-22':source==='co60'?'Co-60':null;
+    return source==='na22'?'Na-22':source==='co60'?'Co-60':source==='bi207'?'Bi-207':null;
   }
   if(d.run.module===2){
     const digit=d.profile.digitization as {digitizer_id:string;rate_GSps:number}|undefined;

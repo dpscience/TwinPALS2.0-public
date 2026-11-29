@@ -174,3 +174,19 @@ test('M1 switches the reflection metric in place for both populations',()=>{
   for(const metric of [first[8],second[8]])assert.equal(emptyHistogram(metric,initial).unavailable,undefined);
  }
 });
+
+test('Bi-207 keeps the recorded level timing and emission identity in analysis labels',()=>{
+ const {recordedBi207Timing}=require('../src/m3types.ts');
+ const {traceLabel,contributionExample}=require('../src/ContributionGraphic.tsx');
+ const {primaryName}=require('../src/LifetimeContext.tsx');
+ const {classExplanation}=require('../src/m2plots.ts');
+ const stream=value=>({inputs:[{setup:{bi207_zero_lifetime:value}}]});
+ assert.match(recordedBi207Timing(stream(false)),/130\.5 ps half-life/);
+ assert.match(recordedBi207Timing(stream(true)),/zero lifetime/);
+ assert.match(recordedBi207Timing(stream(undefined)),/unavailable/);
+ assert.equal(traceLabel('same_primary','bi207'),'Shared particle');
+ assert.equal(traceLabel('same_primary','co60'),'Shared γ');
+ assert.equal(primaryName(['bi207_gamma','bi207_associated'],1,{particle_kind:'conversion electron',primary_energy_keV:481.69}),'conversion electron · 481.69 keV');
+ assert.match(contributionExample('correlated','SS','bi207').text,/distinct emitted particles/);
+ assert.match(classExplanation('true_B_start','bi207').text,/order in the parent decay record/);
+});

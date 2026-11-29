@@ -304,3 +304,5 @@
 
 .pmt-sheet{margin:8px 0 0}.pmt-sheet>div{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;padding:6px 0;border-bottom:1px solid #e5ebf0}.pmt-sheet dt{color:#597183}.pmt-sheet dd{margin:0;font-variant-numeric:tabular-nums}
 .product-icon{vertical-align:middle;margin-right:7px;position:relative;top:-1px}
+.energy-marker-key { margin: .3rem 0; color: var(--muted); font-size: .75rem; }
+.energy-marker-key summary { cursor: pointer; }

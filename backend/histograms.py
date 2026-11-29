@@ -116,6 +116,7 @@ def histogram(snapshots, request, cancel=None, cache=None, index=None):
             if metric not in suppressed:row.pop('suppressed_zero')
     markers=[]
     if metric=='energy':
-        energies=sorted({{'na22_prompt':1274.537,'na22_annihilation':511.,'co60_1173':1173.228,'co60_1332':1332.492}[s.header['role']] for s in active})
+        from .bi207 import energies_for_role
+        energies=sorted({energy for s in active for energy in energies_for_role(s.header['role'])})
         for energy in energies:markers.extend([dict(x=energy,label=f'γ {energy:g} keV'),dict(x=energy*(1-1/(1+2*energy/510.99895)),label=f'Compton edge ({energy:g} keV)')])
     return dict(basis=basis,available=available(metric,basis),metric=metric,unit=METRICS[metric],series=series,streams=[dict(path=s.path,header=s.header,completion=dict(status=s.status,events=s.count,verified=s.verified),snapshot_bytes=s.loaded_bytes,outcomes=s.outcomes) for s in snapshots],profile=active[0].header.get('profile'),total_events=sum(s.count for s in active),complete=all(s.status=='completed' for s in snapshots),warnings=[],markers=markers,positions=positions,loading=any(s.loading for s in snapshots),loaded_bytes=sum(s.loaded_bytes for s in snapshots),total_bytes=sum(s.total_bytes for s in snapshots))

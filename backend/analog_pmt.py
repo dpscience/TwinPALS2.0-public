@@ -323,6 +323,6 @@ def pulse_plot(onsets_by_detector, responses, event_id, role, points=800):
         end = max(float(a.max())+tail_span(r['order'],r['tau_ns']) for a,r in nonempty)
         pad = max(.1,(end-start)*.03); start-=pad;end+=pad
     x = np.linspace(start,end,points)
-    return dict(title='Anode current I(t)',xLabel='Time after gamma emission (ns)',yLabel='Anode current (mA)',
+    return dict(title='Anode current I(t)',xLabel='Time after primary emission (ns)',yLabel='Anode current (mA)',
         event_id=event_id,role=role,series=[dict(name=f'Detector {"AB"[i]}',color=('#198f8c','#688aca')[i],dashed=bool(i),
         points=np.column_stack((x,evaluate(a,r,x,current=True,event=event_id))).tolist()) for i,(a,r) in enumerate(zip(onsets_by_detector,responses))])

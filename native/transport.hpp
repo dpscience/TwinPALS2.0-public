@@ -51,6 +51,8 @@ struct DetectorSummary {
 };
 struct PrimaryState {
     int slot = 0;
+    int kind=0, transition=0, initialLevel=0;
+    double parentOffset=0;
     double gammaEnergy = 0, emissionTime = 0;
     G4ThreeVector direction;
     std::array<DetectorSummary, 2> detectors;
@@ -96,11 +98,14 @@ public:
 };
 class Generator final : public G4VUserPrimaryGeneratorAction {
     const Configuration& c; std::shared_ptr<EventState> owner; EventState& state;
-    void emit(G4Event* event, int slot, double energy, double time, const G4ThreeVector& direction) {
+    void emit(G4Event* event, int slot, double energy, double time, const G4ThreeVector& direction, int kind=0, int transition=0, int initial=0, double offset=0) {
         const int index = static_cast<int>(state.primaries.size());
-        PrimaryState p; p.slot = slot; p.gammaEnergy = energy; p.emissionTime = time; p.direction = direction; state.primaries.push_back(p);
+        PrimaryState p; p.slot = slot; p.kind=kind; p.transition=transition; p.initialLevel=initial; p.parentOffset=offset; p.gammaEnergy = energy; p.emissionTime = time; p.direction = direction; state.primaries.push_back(p);
         auto* vertex = new G4PrimaryVertex(state.sourcePosition, time * ns);
-        auto* gamma = new G4PrimaryParticle(G4Gamma::Definition()); gamma->SetKineticEnergy(energy * keV);
+        G4ParticleDefinition* definition=G4Gamma::Definition();
+        if(kind==bi207::Conversion || kind==bi207::Auger || kind==bi207::PairElectron)definition=G4Electron::Definition();
+        if(kind==bi207::BetaPlus || kind==bi207::PairPositron)definition=G4Positron::Definition();
+        auto* gamma = new G4PrimaryParticle(definition); gamma->SetKineticEnergy(energy * keV);
         gamma->SetMomentumDirection(direction); gamma->SetUserInformation(new PrimaryTag(index)); vertex->SetPrimary(gamma); event->AddPrimaryVertex(vertex);
     }
 public:
@@ -119,7 +124,11 @@ public:
         const double r = c.sourceRadius * std::sqrt(G4UniformRand()), phi = twopi * G4UniformRand();
         const G4ThreeVector p(r * std::cos(phi) * mm, r * std::sin(phi) * mm, c.sourceThickness * (G4UniformRand() - .5) * mm);
         state.sourcePosition = c.sourcePosition + c.sourceRotation * p;
-        if (c.sourceRole == "na22_prompt") emit(event, 0, 1274.537, 0., isotropic());
+        if(c.sourceRole=="bi207"){
+            bi207::generate(c.document.value("bi207_zero_lifetime",false),[&](auto kind,double energy,double offset,int line,int initial,const auto& dir){
+                emit(event,0,energy,0.,dir,kind,line,initial,offset);
+            });
+        }else if (c.sourceRole == "na22_prompt") emit(event, 0, 1274.537, 0., isotropic());
         else if (c.sourceRole == "na22_annihilation") { const auto direction = isotropic(); emit(event, 1, 511., 0., direction); emit(event, 2, 511., 0., -direction); }
         else {
             const auto first = isotropic(); double mu;
@@ -197,7 +206,7 @@ public:
                 : state.nonOpticalPreview<128)) {
             auto& preview=state.tracks[id];
             preview = {track->GetDefinition()->GetParticleName(),detector>=0?(detector==0?"A":"B"):"",
-                state.primaries[primary].slot,track->GetTrackID(),track->GetParentID(),{track->GetPosition()}};
+                c.sourceRole=="bi207"?primary:state.primaries[primary].slot,track->GetTrackID(),track->GetParentID(),{track->GetPosition()}};
             state.activePreview=&preview;
             if (optical) ++state.opticalPreview[group][detector]; else ++state.nonOpticalPreview;
         }
@@ -243,7 +252,12 @@ public:
                 if (pre == geometry.detectors[d]) {
                     response[d].energy += step->GetTotalEnergyDeposit() / keV;
                     const auto* process = step->GetPostStepPoint()->GetProcessDefinedStep();
-                    if (gamma && process && process->GetProcessName() != "Transportation" && process->GetProcessName() != "CoupledTransportation")
+                    const bool gammaInteraction = gamma && process && process->GetProcessName() != "Transportation" && process->GetProcessName() != "CoupledTransportation";
+                    const auto sourceKind = state.primaries[primary].kind;
+                    // A source electron or positron can deposit energy directly in the crystal.
+                    const bool chargedDeposition = sourceKind && sourceKind != bi207::Gamma && sourceKind != bi207::Xray
+                        && step->GetTotalEnergyDeposit() > 0;
+                    if (gammaInteraction || chargedDeposition)
                         response[d].interact(step->GetPostStepPoint()->GetPosition(), step->GetPostStepPoint()->GetGlobalTime() / ns);
                     if (gamma && post != pre) state.exitedCrystals[track->GetTrackID()] |= static_cast<uint8_t>(1 << d);
                 } else if (gamma && post == geometry.detectors[d] && (state.exitedCrystals[track->GetTrackID()] & (1 << d))) ++response[d].reentries;
@@ -315,13 +329,20 @@ struct AnalogEvent {
     std::array<std::vector<std::array<uint8_t,2>>,2> origins;
     json births=json::array();
 };
-static AnalogEvent eventBytes(const EventState& state, int projection,const Configuration& c) {
-    AnalogEvent result;auto& out=result.event;out.reserve(340);appendU64(out,state.id);
+static AnalogEvent eventBytes(const EventState& state, int projection,const Configuration& c, uint64_t rowId, int streamIndex) {
+    AnalogEvent result;auto& out=result.event;out.reserve(340);appendU64(out,rowId);
     uint32_t mask = 0; std::array<G4ThreeVector, 3> dirs{}; std::array<double, 3> times{};
     for (const auto& p : state.primaries) { mask |= 1u << p.slot; dirs[p.slot] = p.direction; times[p.slot] = p.emissionTime; }
+    if(c.sourceRole=="bi207"){
+        const auto& emitted=state.primaries.at(projection);
+        mask=1;dirs[0]=emitted.direction;
+        dirs[1]={double(state.id),double(emitted.kind),double(emitted.transition)};
+        dirs[2]={emitted.gammaEnergy,double(emitted.initialLevel),double(projection)};
+        times={emitted.parentOffset,0.,0.};
+    }
     appendU32(out, mask); appendVector(out, state.sourcePosition, mm); for (const auto& d : dirs) appendVector(out, d); for (double t : times) appendDouble(out, t);
     const double emission = projection >= 0 ? state.primaries[projection].emissionTime : state.primaries.front().emissionTime;
-    appendU64(result.pulse,state.id);
+    appendU64(result.pulse,rowId);
     std::array<std::vector<double>,2> raw,onsets;
     std::array<std::vector<std::array<float,2>>,2> positions;
     std::array<std::vector<std::array<uint8_t,2>>,2> origins;
@@ -331,7 +352,7 @@ static AnalogEvent eventBytes(const EventState& state, int projection,const Conf
         appendU32(out, (s.detected ? 1u : 0u) | (s.hasInteraction ? 2u : 0u) | (s.energy >= c.minimumEnergyKeV ? 4u : 0u) | (s.entered ? 8u : 0u) | (s.originMask<<4)|(s.productionMask<<6)); appendU64(out, s.detected); appendDouble(out, s.energy);
         appendDouble(out, s.detected ? s.arrivalSum / s.detected - emission : 0); appendVector(out, s.interaction, mm);
         appendDouble(out, s.hasInteraction ? s.interactionTime - emission : 0); appendDouble(out, s.detected ? s.trackLengthSum / s.detected : 0); appendU64(out, s.reflections); appendU32(out, s.reentries);
-        const auto& header=c.document.at("streams").at(projection<0?0:projection).at("header");
+        const auto& header=c.document.at("streams").at(streamIndex).at("header");
         const auto& p=(header.contains("analog_response")?header.at("analog_response"):c.document.at("analog_response")).at(d);
         analog_pmt::Response response;
         response.order=p.at("order").get<double>();response.tau=p.at("tau_ns").get<double>();
@@ -342,10 +363,10 @@ static AnalogEvent eventBytes(const EventState& state, int projection,const Conf
         positions[d]=std::move(s.positions);
         origins[d]=std::move(s.origins);result.births.push_back(s.cherenkovBirths);
         historyRefs[d]=std::move(s.history);
-        const uint64_t analogSeed=static_cast<uint64_t>(c.seed) ^ (static_cast<uint64_t>(state.id)+1)*0xd1b54a32d192ed03ULL ^ (static_cast<uint64_t>(projection+2)*2+d)*0x94d049bb133111ebULL;
+        const uint64_t analogSeed=static_cast<uint64_t>(c.seed) ^ (static_cast<uint64_t>(rowId)+1)*0xd1b54a32d192ed03ULL ^ (static_cast<uint64_t>(projection+2)*2+d)*0x94d049bb133111ebULL;
         onsets[d]=analog_pmt::onsets(raw[d],response,analogSeed);
         analog_pmt::ChargeLaw charge{p.value("charge_cutoff",0.),p.value("charge_scale",0.),p.value("charge_seed",uint64_t(0))};
-        const auto weights=charge.weights(onsets[d].size(),state.id);
+        const auto weights=charge.weights(onsets[d].size(),rowId);
         const double amplitude=analog_pmt::peak(onsets[d],response,weights.empty()?nullptr:weights.data());
         appendDouble(out,response.polarity<0?-amplitude:0);appendDouble(out,response.polarity>0?amplitude:0);
         appendU64(out,s.cathodeReflections);
@@ -354,14 +375,27 @@ static AnalogEvent eventBytes(const EventState& state, int projection,const Conf
     for(int d=0;d<2;++d)for(std::size_t i=0;i<raw[d].size();++i){appendDouble(result.pulse,raw[d][i]);appendDouble(result.pulse,onsets[d][i]);appendDouble(result.pulse,positions[d][i][0]);appendDouble(result.pulse,positions[d][i][1]);appendFloat(result.hits[d],positions[d][i][0]);appendFloat(result.hits[d],positions[d][i][1]);}
     for(const auto& detector:origins)for(const auto& origin:detector){result.pulse.push_back(static_cast<char>(origin[0]));result.pulse.push_back(static_cast<char>(origin[1]));}
     // Shared non-optical event tree, independent of display/trajectory budgets.
+    std::vector<HistoryNode> selected;
+    if(c.sourceRole=="bi207"){
+        std::vector<uint32_t> ids(state.history.size()+1);
+        for(std::size_t n=0;n<state.history.size();++n){
+            const auto& original=state.history[n];
+            if(state.trackRecords.at(original.track).primary!=projection)continue;
+            selected.push_back(original);
+            selected.back().parent=ids.at(original.parent);
+            ids[n+1]=static_cast<uint32_t>(selected.size());
+        }
+        for(auto& refs:historyRefs)for(auto& ref:refs)ref=ids.at(ref);
+    }
+    const auto& history=c.sourceRole=="bi207"?selected:state.history;
     std::vector<std::string> processes;std::map<std::string,uint32_t> processIds;
-    for(const auto& node:state.history)if(!processIds.count(node.process)){processIds[node.process]=static_cast<uint32_t>(processes.size());processes.push_back(node.process);}
+    for(const auto& node:history)if(!processIds.count(node.process)){processIds[node.process]=static_cast<uint32_t>(processes.size());processes.push_back(node.process);}
     const auto dictionary=json(processes).dump();auto& provenance=result.provenance;
-    provenance.reserve(24+dictionary.size()+128*state.history.size()+4*(historyRefs[0].size()+historyRefs[1].size()));
-    appendU64(provenance,state.id);appendU32(provenance,static_cast<uint32_t>(state.history.size()));
+    provenance.reserve(24+dictionary.size()+128*history.size()+4*(historyRefs[0].size()+historyRefs[1].size()));
+    appendU64(provenance,rowId);appendU32(provenance,static_cast<uint32_t>(history.size()));
     for(const auto& refs:historyRefs)appendU32(provenance,static_cast<uint32_t>(refs.size()));
     appendU32(provenance,static_cast<uint32_t>(dictionary.size()));provenance+=dictionary;
-    for(const auto& node:state.history){
+    for(const auto& node:history){
         for(auto value:{node.parent,node.track,node.parentTrack,node.primary,node.component,node.nextComponent,static_cast<uint32_t>(node.pdg),processIds.at(node.process)})appendU32(provenance,value);
         appendDouble(provenance,node.time);appendVector(provenance,node.position);appendDouble(provenance,node.energyBefore);appendDouble(provenance,node.energyAfter);
         appendVector(provenance,node.directionBefore);appendVector(provenance,node.directionAfter);
@@ -383,12 +417,13 @@ static std::string base64(const std::string& input) {
     return out;
 }
 class OrderedWriter {
-    struct Output { std::string role, batch, analog; std::array<std::string,2> hits; std::ofstream file; std::map<std::string,std::chrono::steady_clock::time_point> previewTimes; std::map<std::string,int> savedPreviews; std::array<double,2> maxima{}, eligibleMaxima{}; std::array<uint64_t,2> interactions{}, responses{}, eligibleResponses{}; std::array<std::array<uint64_t,4>,2> pulseOrigins{}; };
+    struct Output { uint64_t rows=0; std::string role, batch, analog; std::array<std::string,2> hits; std::ofstream file; std::map<std::string,std::chrono::steady_clock::time_point> previewTimes; std::map<std::string,int> savedPreviews; std::array<double,2> maxima{}, eligibleMaxima{}; std::array<uint64_t,2> interactions{}, responses{}, eligibleResponses{}; std::array<std::array<uint64_t,4>,2> pulseOrigins{}; };
     struct Record {
         std::vector<std::string> events,pulses,provenance;
         std::vector<std::array<uint32_t,3>> checksums;
         std::vector<std::array<std::string,2>> hits;
         std::vector<AnalogEvent> previews;
+        std::vector<std::size_t> destinations;
         std::map<int,PreviewTrack> tracks;
         int id=0;
         std::size_t bytes() const {
@@ -426,7 +461,7 @@ class OrderedWriter {
             output.file.flush(); require(output.file.good(),"Stream flush failed");
             if (!output.batch.empty()) {
                 const int count=static_cast<int>(output.batch.size()/340);
-                emitProtocol({{"type","analysis_batch"},{"role",output.role},{"first",completed-count},{"count",count},{"data",base64(output.batch)},{"analog",base64(output.analog)},{"hit_a",base64(output.hits[0])},{"hit_b",base64(output.hits[1])}});
+                emitProtocol({{"type","analysis_batch"},{"role",output.role},{"first",output.rows-count},{"count",count},{"data",base64(output.batch)},{"analog",base64(output.analog)},{"hit_a",base64(output.hits[0])},{"hit_b",base64(output.hits[1])}});
                 output.batch.clear();output.analog.clear();
                 output.hits[0].clear();output.hits[1].clear();
             }
@@ -434,7 +469,7 @@ class OrderedWriter {
     }
 public:
     OrderedWriter(const Configuration& cfg, const fs::path& outputDirectory) : c(cfg), cancellationFile(outputDirectory / "cancel.flag"), liveAnalysis(cfg.document.value("output",json::object()).value("live_analysis",false)) {
-        const auto& streams = c.document.at("streams"); require(streams.is_array() && streams.size() == (c.sourceRole == "co60" ? 2u : 1u), "Wrong number of output streams");
+        const auto& streams = c.document.at("streams"); require(streams.is_array() && streams.size() == ((c.sourceRole == "co60" || c.sourceRole=="bi207") ? 2u : 1u), "Wrong number of output streams");
         for (const auto& stream : streams) {
             Output out; out.role = stream.at("role").get<std::string>(); const auto path = fs::u8path(stream.at("path").get<std::string>());
             require(path.extension() == ".part", "Native output must end .part");
@@ -457,9 +492,18 @@ public:
         const auto begin=std::chrono::steady_clock::now();if(timing)transportNs+=nanoseconds(state.started);
         if(state.auditLight && (!state.acceptedOrigins[0].empty() || !state.acceptedOrigins[1].empty()))
             emitProtocol({{"type","light_origin_audit"},{"event_id",state.id},{"accepted",state.acceptedOrigins}});
+        const bool bi=c.sourceRole=="bi207";
+        std::unique_lock<std::mutex> lock(mutex,std::defer_lock);
+        // Per-emission row IDs drive reproducible PMT charge sampling and are
+        // assigned in parent order. Transport still runs on all workers.
+        if(bi){lock.lock();ready.wait(lock,[&]{return state.id==completed;});}
         Record record;record.id=state.id;record.tracks=std::move(state.tracks);
-        for (std::size_t i = 0; i < outputs.size(); ++i) {
-            auto event=eventBytes(state,c.sourceRole=="co60"?static_cast<int>(i):-1,c);
+        std::array<uint64_t,2> localRows{};
+        for (std::size_t i=0;i<(bi?state.primaries.size():outputs.size());++i) {
+            std::size_t stream=bi?static_cast<std::size_t>(state.primaries[i].kind!=bi207::Gamma):i;
+            auto row=bi?outputs[stream].rows+localRows[stream]++:static_cast<uint64_t>(state.id);
+            record.destinations.push_back(stream);
+            auto event=eventBytes(state,bi||c.sourceRole=="co60"?static_cast<int>(i):-1,c,row,static_cast<int>(stream));
             // Calculate immutable physical-frame checksums on the simulation
             // workers, before entering the ordered writer's critical section.
             record.checksums.push_back({crc32(event.pulse),crc32(event.provenance),crc32(event.event)});
@@ -469,15 +513,15 @@ public:
         }
         if(timing)encodingNs+=nanoseconds(begin);
         const auto waitBegin=std::chrono::steady_clock::now();
-        std::unique_lock<std::mutex> lock(mutex); require(state.id >= completed && state.id < c.events && !pending.count(state.id), "Invalid event ordering");
+        if(!lock.owns_lock())lock.lock(); require(state.id >= completed && state.id < c.events && !pending.count(state.id), "Invalid event ordering");
         ready.wait(lock, [&] { return state.id == completed || (pending.size() < reorderEventLimit(c.threads) && pendingBytes + record.bytes() <= kReorderBytesLimit); });
         if(timing)waitingNs+=nanoseconds(waitBegin);
         const auto publishBegin=std::chrono::steady_clock::now();
         ++workerCounts[G4Threading::G4GetThreadId()];
         auto publish = [&](const Record& r) {
             if(c.sourceRole=="co60")for(int d=0;d<2;++d){cascadeInteractions[d]+=interacts(r.events[0],d)&&interacts(r.events[1],1-d);cascadeResponses[d]+=eligibleResponse(r.events[0],d)&&eligibleResponse(r.events[1],1-d);}
-            for (std::size_t i = 0; i < outputs.size(); ++i) {
-                auto& output=outputs[i];const auto& checksum=r.checksums[i];
+            for (std::size_t i=0;i<r.destinations.size();++i) {
+                auto& output=outputs[r.destinations[i]];const uint64_t row=output.rows++;const auto& checksum=r.checksums[i];
                 frame(output.file,"APLS",r.pulses[i],checksum[0]);frame(output.file,"PROV",r.provenance[i],checksum[1]);frame(output.file, "EVNT",r.events[i],checksum[2]);
                 for(int d=0;d<2;++d){uint32_t flags;std::memcpy(&flags,r.events[i].data()+detectorOffset(d),4);output.interactions[d]+=interacts(r.events[i],d);output.responses[d]+=responds(r.events[i],d);output.eligibleResponses[d]+=((flags&5)==5);++output.pulseOrigins[d][(flags>>4)&3];}
                 if(liveAnalysis) {output.batch+=r.events[i];output.analog+=r.pulses[i];for(int d=0;d<2;++d)output.hits[d]+=r.hits[i][d];}
@@ -493,9 +537,9 @@ public:
                         // JSON is only a display representation. Construct it
                         // for selected previews, never for discarded events.
                         json tracks=json::array(),categories=json::object(),eligible=json::array();
-                        for(const auto& t:r.tracks)if(c.sourceRole!="co60" || t.second.primary==i)tracks.push_back(t.second.encode());
+                        for(const auto& t:r.tracks)if((!bi && c.sourceRole!="co60") || t.second.primary==i){auto track=t.second.encode();if(bi)track["primary_id"]=0;tracks.push_back(std::move(track));}
                         for(int d=0;d<2;++d){categories[d?"B":"A"]=interacts(r.events[i],d)?"interaction":(flags[d]&8)?"transmission":"miss";eligible.push_back(bool(flags[d]&4));}
-                        json preview={{"type","trajectory"},{"event_id",r.id},{"role",output.role},{"category",outcome},{"detectors",categories},{"energy_accepted",eligible},
+                        json preview={{"type","trajectory"},{"event_id",row},{"role",output.role},{"category",outcome},{"detectors",categories},{"energy_accepted",eligible},
                             {"tracks",std::move(tracks)},{"analog_onsets_ns",p.preview},{"cathode_arrivals_ns",p.arrivals},{"light_origins",p.origins},{"cherenkov_births",p.births}};
                         // Live samples roll continuously; durable preview frames remain bounded.
                         if(output.savedPreviews[category]<c.trajectoryLimit) {frame(output.file,"TRAK",preview.dump()); ++output.savedPreviews[category];}
@@ -530,8 +574,9 @@ public:
         const std::string status = cancelled ? "cancelled" : "completed";
         flushBatch();
         for (auto& output : outputs) {
-            json done={{"status",status},{"events",completed},{"observed_maximum_mV",output.maxima},{"eligible_maximum_mV",output.eligibleMaxima},
+            json done={{"status",status},{"events",output.rows},{"observed_maximum_mV",output.maxima},{"eligible_maximum_mV",output.eligibleMaxima},
                 {"detector_counts",{{"interaction",output.interactions},{"response",output.responses}}},{"eligible_response_counts",output.eligibleResponses},{"pulse_origin_counts",output.pulseOrigins}};
+            if(c.sourceRole=="bi207")done["parent_decays"]=completed;
             if(c.sourceRole=="co60")done["cascade_pair_counts"]={{"interaction",cascadeInteractions},{"response",cascadeResponses}};
             frame(output.file,"DONE",done.dump());output.file.flush();require(output.file.good(),"Final stream flush failed");output.file.close();
         }

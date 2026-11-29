@@ -170,4 +170,8 @@ Optical-origin filters intersect detector, primary, response and energy selectio
 Crystal outcome counts remain independent. A window-only Cherenkov response can
 coexist with a crystal miss and is eligible when the minimum energy is zero.
 
+## Bi-207 parent projections
+
+The `bi207-parent-emission-v1` layout stores one emitted particle per EVNT. The nuclear and associated-particle projections share a run ID. `parent_decays_requested` describes the exposure and a completed footer records both parent and emitted-record counts. Record IDs are consecutive within their projection. Parent IDs can repeat or be absent in an individual projection. The source position and first direction vector describe this particle. In the six spare direction slots the layout stores parent ID, particle-kind code, rounded transition energy in keV, particle kinetic energy in keV, initially fed level in keV and ordinal in the parent history. Emission time slot zero carries the absolute offset from that parent decay. The two other time slots are zero. Detector and photoelectron timing is relative to emission. The code table is in [the Bi-207 module](../backend/bi207.py).
+
 TwinPALS 2.0 · © 2026 Danny Petschke · twinpals@proton.me. Scientific basis · Dominik Boras (2024), Universität Würzburg. [Dissertation](https://doi.org/10.25972/OPUS-37663)

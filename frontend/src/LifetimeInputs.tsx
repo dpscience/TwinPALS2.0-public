@@ -11,10 +11,10 @@ import {transportGroups} from './RecordedSetup';
 import {DetectorDrawings} from './DetectorDrawings';
 import {Help} from './Fields';
 import {percent} from './api';
-import {plotDelayMs,primaryLabels as primary,type InputInspection,type SourceStream} from './m3types';
+import {recordedBi207Timing,plotDelayMs,primaryLabels as primary,type InputInspection,type SourceStream} from './m3types';
 
 const n=(v:number|null|undefined)=>typeof v==='number'?v.toLocaleString('en-GB',{maximumFractionDigits:3}):'—';
-const isotope=(s:SourceStream)=>s.source==='na22'?'Na-22':s.source==='co60'?'Co-60':s.source;
+const isotope=(s:SourceStream)=>s.source==='na22'?'Na-22':s.source==='co60'?'Co-60':s.source==='bi207'?'Bi-207':s.source;
 const trigger=(s:SourceStream)=>s.acquisition.trigger==='coincidence'?'A AND B':s.acquisition.trigger==='either'?'A OR B':s.acquisition.trigger??'—';
 const clock=(s:SourceStream)=>s.digitizer.samples&&s.digitizer.rate_GSps?n(s.digitizer.samples/s.digitizer.rate_GSps)+' ns':'—';
 function factLines(value:string){return value.split(' · ').map((part,i)=><span className="m3-fact-line" key={i}>{part.replace(/(\d) (?=mm\b|mV\b|ns\b|ps\b|keV\b|Bq\b|GS\/s\b|GB\b|dB\b|bit\b|V\b|Ω)/g,'$1\u00a0')}</span>);}
@@ -50,6 +50,7 @@ export function StreamInputs({path,inspection,locked,inspecting,reload,change,br
 }
 
 function SourceTiming({s}:{s:SourceStream}){
+ if(s.source==='bi207')return <section className="m3-overview-card source-timing"><h3><Atom size={15}/>Bi-207 nuclear timing</h3><p><strong>{recordedBi207Timing(s)}</strong></p><p>The 1063.7 → 569.7 keV and 1770.2 → 569.7 keV cascades feed the same level. The 1633.4 keV isomer retains its 0.806 s half-life.</p></section>;
  if(s.source==='co60')return <section className="m3-overview-card source-timing"><h3><Atom size={15}/>Co-60 cascade</h3><div className="m3-cascade" role="img" aria-label="One decay emits the correlated 1173 and 1332 keV gamma rays"><b>Co-60 decay</b><span>→</span><b>1173 keV γ</b><span>→</span><b>1332 keV γ</b></div><p>Both transport records share a decay. Module 2 models the cascade as prompt.</p></section>;
  return <section className="m3-overview-card source-timing"><h3><Activity size={15}/>Simulated lifetimes</h3><table><thead><tr><th>Component</th><th>Lifetime</th><th colSpan={2}>Intensity</th></tr></thead><tbody>{s.lifetimes.map((c,i)=><tr key={i}><td>{c.name}<small>{c.distribution}</small></td><td>{n(c.tau_ns*1000)} ps</td><td><span className="m3-intensity" title={c.name+' · '+percent(c.intensity*100)}><i style={{width:(c.intensity*100)+'%'}}/></span></td><td>{percent(c.intensity*100)}</td></tr>)}</tbody></table></section>;
 }
