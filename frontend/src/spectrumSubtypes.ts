@@ -44,6 +44,20 @@ function energyList(counts:number[], energies:number[]){
 }
 export function subtypeFor(key:string):Subtype|undefined{
  if(fixed[key])return fixed[key];
+ if(key.startsWith('bi207_')){
+  const [,group,a,b]=key.split('_');
+  const parents:Record<string,string>={coinc:correlated,shared,random:'accidental',pile:'pileup_same_decay',multi:'pileup_multiple_decays'};
+  if(!parents[group]||!a||!b)return;
+  const names:Record<string,string>={x:'X-ray',au:'Auger e⁻',beta:'β⁺',pe:'pair e⁻',pp:'pair e⁺'};
+  const describe=(side:string)=>side.split('.').map(token=>{
+   const m=/^(g\d+|ce\d+|x|au|beta|pe|pp)(?:x(\d+))?$/.exec(token);
+   if(!m)return token;
+   return (m[2]?m[2]+'×':'')+(names[m[1]]??m[1].replace(/^ce/,'CE ').replace(/^g/,'γ '));
+  }).join(' + ');
+  const left=describe(a),right=describe(b);
+  const descriptions:Record<string,string>={coinc:'Distinct emissions from one Bi-207 decay.',shared:'Both signals descend from one emitted primary.',random:'The pulses come from different Bi-207 decays.',pile:'Overlapping signals in a channel come from one Bi-207 decay.',multi:'Overlapping signals involve multiple Bi-207 decays.'};
+  return topology(parents[group],'A '+left+' / B '+right,'#357982',descriptions[group]+' The numbers give nuclear transition energies in keV.', ['Detector A',left,none],['Detector B',none,right]);
+ }
  const match=/^(na22|co60)_(same|multi)_(unknown|[0-9]+_[0-9]+_[0-9]+_[0-9]+)$/.exec(key);
  if(!match)return;
  const [,isotope,group,signature]=match, multiple=group==='multi';
@@ -69,6 +83,7 @@ export function subtypeFor(key:string):Subtype|undefined{
 }
 
 export function subtypeKeys(isotope?:string,observed:string[]=[]){
+ if(isotope==='bi207')return observed.filter(k=>k.startsWith('bi207_')).sort();
  if(isotope!=='na22'&&isotope!=='co60')return [];
  const base=Object.keys(isotope==='na22'?sodium:cobalt);
  const pile=[...new Set([...patterns.map(s=>isotope+'_same_'+s),...observed.filter(k=>k.startsWith(isotope+'_'))])];

@@ -97,4 +97,8 @@ participate in ordinary shuffling/acquisition; mixed detector pulses count once.
 Input badges and HTML retain Cherenkov enablement and the crystal-energy cut from
 M1, never from a subsequently edited setup.
 
+## Bi-207 recorded emissions
+
+Both transport projections carry the same parent exposure and may contain different numbers of emissions. The pulse stream retains the sampled source-clock decay ID (`decay`), the original library parent (`transport_parent`) and emission ordinal (`emission_index`). The projection and record index (`role`, `record`) identify the transported emission. Each pulse in the readout and the acquisition timeline also carries its particle kind, initial daughter level, rounded transition label, actual initial kinetic energy in keV and emission offset in ns. Atomic relaxation products from electron capture have transition label zero. A conversion-vacancy relaxation product carries the transition that produced the vacancy. M2 adds the nuclear offset exactly once when it places the analog response on the source clock.
+
 TwinPALS 2.0 · © 2026 Danny Petschke · twinpals@proton.me. Scientific basis · Dominik Boras (2024), Universität Würzburg. [Dissertation](https://doi.org/10.25972/OPUS-37663)

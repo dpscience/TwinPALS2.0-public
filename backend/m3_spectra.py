@@ -147,7 +147,7 @@ class SpectrumJournal:
         self.banks = OrderedDict()
         self.read_lock = Lock()
 
-    def append(self, rows, direction, reasons, dt, channels):
+    def append(self, rows, direction, reasons, dt, channels, subtypes=None):
         enabled = enabled_directions(channels)
         raw = direction
         if any(enabled):
@@ -171,14 +171,19 @@ class SpectrumJournal:
         records['direction'] = raw[take]
         records['dt'] = dt[take]
         records['height'] = rows['values'][take, :, 0]
-        signatures = np.empty((len(records),5),dtype='<u4')
-        signatures[:,0] = rows['category'][take]
-        signatures[:,1:] = rows['contributions'][take].reshape(-1,4)
-        # Deduplicate in NumPy before resolving names; never allocate a Python string per pair.
-        unique, inverse = np.unique(signatures.view('V20').ravel(), return_inverse=True)
+        if subtypes is None:
+            signatures = np.empty((len(records),5),dtype='<u4')
+            signatures[:,0] = rows['category'][take]
+            signatures[:,1:] = rows['contributions'][take].reshape(-1,4)
+            unique, inverse = np.unique(signatures.view('V20').ravel(), return_inverse=True)
+            keys = [subtype_key(self.isotope,cat,counts) for cat,*counts in unique.view('<u4').reshape(-1,5).tolist()]
+        else:
+            observed = [subtypes[i] for i in np.flatnonzero(take)]
+            keys = list(dict.fromkeys(observed))
+            ids = {key:i for i,key in enumerate(keys)}
+            inverse = [ids[key] for key in observed]
         codes = []
-        for cat, *counts in unique.view('<u4').reshape(-1,5).tolist():
-            key = subtype_key(self.isotope,cat,counts)
+        for key in keys:
             if key is not None and key not in self.sub_ids:
                 self.sub_ids[key] = len(self.sub_names)
                 self.sub_names.append(key)

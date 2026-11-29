@@ -36,7 +36,7 @@ def recorded_apparatus(header):
     shape=profile.get('source_geometry') or {}
     size='Point source' if shape.get('radius_mm')==0 and shape.get('thickness_mm')==0 else join(
         quantity(shape,'radius_mm','mm radius'),quantity(shape,'thickness_mm','mm thick'))
-    if isotope:source['Source']=join({'na22':'Na-22','co60':'Co-60'}.get(isotope,isotope),size)
+    if isotope:source['Source']=join({'na22':'Na-22','co60':'Co-60','bi207':'Bi-207'}.get(isotope,isotope),size)
     sample=profile.get('sample') or {}
     if sample.get('enabled') is False:source['Sample']='Disabled'
     else:

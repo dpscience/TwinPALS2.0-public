@@ -1,6 +1,6 @@
 # TwinPALS study server
 
-TwinPALS-MCP.exe and the TwinPALS 2.0 study observer use the same 2.0.3 engines as the application. Extract the entire portable folder to a writable local drive. Keep both executables beside the shared _internal, .runtime, frontend, legal and seed directories.
+TwinPALS-MCP.exe and the TwinPALS 2.0 study observer use the same 2.0.4 engines as the application. Extract the entire portable folder to a writable local drive. Keep both executables beside the shared _internal, .runtime, frontend, legal and seed directories.
 
 ## Connect a client
 
@@ -41,7 +41,7 @@ The **MCP study service** appears when a tool needs the coordinator. Its **Obser
 During interactive Windows uninstallation, **Close processes and continue** disconnects clients and stops services belonging to the installation being removed. Silent uninstallation requires these processes to have exited first. Data retention is a separate choice.
 
 1. Use profile_get to inspect each module's saved settings and validation schema. Use catalogue_list and catalogue_get for physical properties, curves, units and references. stream_list and stream_inspect discover existing input files.
-2. Submit a study using study_submit. Supply a stable request_id and a name. Each step has a key, module, optional complete profile and individual JSON Pointer changes. The source may be Na-22 or Co-60. A later step can reuse an earlier step's output through input_from. Multiple variants can share the same M1 or M2 input files.
+2. Submit a study using study_submit. Supply a stable request_id and a name. Each step has a key, module, optional complete profile and individual JSON Pointer changes. Set the Module 1 source to `na22`, `co60` or `bi207`. For a Bi-207 prompt timing reference, enable `/bi207_zero_lifetime` to suppress the delay of the 569.7 keV level. A later step can reuse an earlier step's output through input_from. Multiple variants can share the same M1 or M2 input files.
 3. Read study_status and run_result. Query a saved lifetime journal with spectrum_query to change binning, time limits, direction and class overlays. Inspect individual ADC traces in a completed M2 or M3 run with waveform_read. A new measurement filter or detector setup belongs in a new processing variant. Include a queries array in a step to save supported workbench queries at completion. Use workbench_routes and workbench_call for geometry validation, PMT response, pulse transport or material exchange.
 4. Compare run-level numeric metrics with study_compare. Generate an evidence-linked Markdown report with study_report. Save an agent-authored paper, table or methods section with study_document and cite the underlying run IDs. Validate a proposed optimum on independent seeds and report the uncertainty relevant to the objective. A simulated result is evidence about the selected model.
 5. Supply an existing pulse stream as inputs on an M3 step to remeasure it. M1 and M2 support operation "import" to analyze pre-existing transport or pulse streams. Paths are either absolute or relative to the data directory. Live calls use the run ID. Completed steps retain their analysis, saved queries, streams and receipt. Large tool results return a local path and a response ID for paginated result_read calls.

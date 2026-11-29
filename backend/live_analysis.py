@@ -35,17 +35,34 @@ EVENT_DTYPE = np.dtype([('id','<u8'),('mask','<u4'),('source','<f8',(3,)),
 assert EVENT_DTYPE.itemsize == EVENT_BYTES
 
 
-def checked_events(payload, role, start, minimum_energy_keV=0):
+def checked_events(payload, role, start, minimum_energy_keV=0, header=None):
     if not payload or len(payload) % EVENT_BYTES:
         raise StreamError('Invalid event batch size')
     rows = np.frombuffer(payload, dtype=EVENT_DTYPE)
     if not np.array_equal(rows['id'], np.arange(start, start+len(rows), dtype=np.uint64)):
         raise StreamError('Event IDs must be contiguous')
-    mask = {'na22_prompt':1,'na22_annihilation':6,'co60_1173':3,'co60_1332':3}[role]
+    mask = {'na22_prompt':1,'na22_annihilation':6,'co60_1173':3,'co60_1332':3,'bi207_gamma':1,'bi207_associated':1}[role]
     if np.any(rows['mask'] != mask): raise StreamError('Invalid primary mask')
     for field in ('source','directions','emission'):
         if not np.isfinite(rows[field]).all(): raise StreamError('Nonfinite event values')
-    for slot in range(3):
+    if role.startswith('bi207_'):
+        if not header or header.get('source_layout')!='bi207-parent-emission-v1':
+            raise StreamError('Unsupported Bi-207 transport layout')
+        from .bi207 import LINE_ENERGIES, REACHABLE
+        parent,kind,line=rows['directions'][:,1,:].T
+        energy,level,ordinal=rows['directions'][:,2,:].T
+        invalid=((parent<0)|(parent>=header.get('parent_decays_requested',0))|(parent!=np.floor(parent))
+                 |~np.isin(kind,range(1,8))|((kind==1)!=(role=='bi207_gamma'))
+                 |((kind<=2)&(line==0))
+                 |((kind==5)&((line!=0)|(level!=570)))|((kind>=6)&(line!=1770))
+                 |(energy<=0)|~np.isin(level,list(REACHABLE))|(ordinal<0)|(ordinal!=np.floor(ordinal)))
+        for start_level, allowed in REACHABLE.items():
+            invalid |= (level == start_level) & ~np.isin(line, allowed)
+        for transition, gamma_energy in LINE_ENERGIES.items():
+            invalid |= (line == transition) & (((kind == 1) & (np.abs(energy - gamma_energy) >= 1e-6))
+                                               | ((kind == 2) & (energy > gamma_energy)))
+        if invalid.any() or rows['emission'][:,1:].any():raise StreamError('Invalid Bi-207 emission identity')
+    for slot in range(1 if role.startswith("bi207_") else 3):
         norm = np.sum(rows['directions'][:,slot,:]**2, axis=1)
         if mask & (1 << slot):
             if np.any(np.abs(norm-1)>1e-7) or np.any(rows['emission'][:,slot]<0):
@@ -126,7 +143,7 @@ class EventBuffer:
 
     def append(self, payload, hits=None):
         with self.lock:
-            rows = checked_events(payload, self.header['role'], self.count, self.minimum_energy)
+            rows = checked_events(payload, self.header['role'], self.count, self.minimum_energy,self.header)
             if hits is None:raise StreamError('Event batch is missing photocathode positions')
             counts=rows['detectors']['hits'].sum(axis=0)
             for d in range(2):
@@ -389,7 +406,7 @@ class AnalysisStore:
                 if len(message.get(field,''))>48*1024*1024:raise StreamError('Live hit batch is too large')
                 points.append(np.frombuffer(base64.b64decode(message.get(field,''),validate=True),dtype='<f4').reshape(-1,2))
             raw=base64.b64decode(message['analog'],validate=True);offset=0
-            rows=checked_events(payload,role,message['first'],buffer.minimum_energy)
+            rows=checked_events(payload,role,message['first'],buffer.minimum_energy,buffer.header)
             for event in range(message['first'],message['first']+message['count']):
                 _,a,b=struct.unpack_from('<QII',raw,offset);size=16+(a+b)*34
                 analog=analog_payload(raw[offset:offset+size],event)
@@ -767,7 +784,8 @@ def histogram_reference(snapshots, request, cancel=None):
             row['edges']=edges.tolist(); row['counts']=counts.tolist()
     markers=[]
     if metric=='energy':
-        energies=sorted({{'na22_prompt':1274.537,'na22_annihilation':511.,'co60_1173':1173.228,'co60_1332':1332.492}[s.header['role']] for s in active})
+        from .bi207 import energies_for_role
+        energies=sorted({energy for s in active for energy in energies_for_role(s.header['role'])})
         for energy in energies: markers.extend([{'x':energy,'label':f'γ {energy:g} keV'}, {'x':energy*(1-1/(1+2*energy/510.99895)),'label':f'Compton edge ({energy:g} keV)'}])
     return dict(metric=metric,unit=METRICS[metric],series=list(series.values()),
         streams=[dict(path=s.path,header=s.header,completion=dict(status=s.status,events=s.count,verified=s.verified),snapshot_bytes=s.loaded_bytes,outcomes=s.outcomes) for s in snapshots],

@@ -32,7 +32,8 @@ METRICS = {'energy': 'keV', 'mean_arrival': 'ns', 'photon_count': 'photoelectron
            'depth': 'mm', 'polar_angle': 'deg', 'azimuth': 'deg',
            'track_length': 'mm', 'reflections': 'reflections', 'cathode_reflections': 'reflections', 'pulse_height': 'mV'}
 ROLES = {'na22_prompt': 'Na-22 1275 keV', 'na22_annihilation': 'Na-22 511 keV pair',
-         'co60_1173': 'Co-60 1173 keV', 'co60_1332': 'Co-60 1332 keV'}
+         'co60_1173': 'Co-60 1173 keV', 'co60_1332': 'Co-60 1332 keV',
+         'bi207_gamma':'Bi-207 nuclear photons','bi207_associated':'Bi-207 associated emissions'}
 
 class StreamError(ValueError):
     """A stream cannot be interpreted without changing or losing information."""
@@ -166,6 +167,11 @@ def _header(file: BinaryIO, limit: int):
     minimum_energy(header)
     if header.get('role') not in ROLES:
         raise StreamError('Unsupported stream primary role')
+    if header['role'].startswith('bi207_'):
+        parents = header.get('parent_decays_requested')
+        if (header.get('source_layout') != 'bi207-parent-emission-v1'
+                or type(parents) is not int or parents <= 0):
+            raise StreamError('Invalid Bi-207 source layout or parent count')
     if 'settings_sha256' in header:
         expected = header['settings_sha256']
         if not isinstance(expected,str) or len(expected)!=64 or any(c not in '0123456789abcdefABCDEF' for c in expected):
@@ -254,6 +260,9 @@ def _tail_completion(file: BinaryIO, limit: int, start: int):
             values=done[key]
             if not isinstance(values,list) or len(values)!=2 or any(type(v) not in (int,float) or not math.isfinite(v) or v<0 for v in values):raise StreamError('Invalid observed anode maxima')
             extra[key]=values
+    if 'parent_decays' in done:
+        if type(done['parent_decays']) is not int or done['parent_decays']<0:raise StreamError('Invalid parent decay count')
+        extra['parent_decays']=done['parent_decays']
     return _completion(done['status'], done['events'],**extra)
 
 def inspect_stream(path):
@@ -332,10 +341,14 @@ class _Snapshot:
                     raise StreamError('Event IDs must form an ascending sequence starting at zero')
                 if prefix[1] not in (1, 3, 6) or not all(math.isfinite(v) for v in prefix[2:]):
                     raise StreamError('Invalid event primary mask or nonfinite kinematics')
-                expected_mask = {'na22_prompt':1,'na22_annihilation':6,'co60_1173':3,'co60_1332':3}.get(self.header['role'])
+                expected_mask = {'na22_prompt':1,'na22_annihilation':6,'co60_1173':3,'co60_1332':3,'bi207_gamma':1,'bi207_associated':1}.get(self.header['role'])
                 if expected_mask is not None and prefix[1] != expected_mask:
                     raise StreamError('Primary mask disagrees with the stream source role')
                 directions = (prefix[5:8], prefix[8:11], prefix[11:14])
+                if self.header['role'].startswith('bi207_'):
+                    from .bi207 import valid_emission
+                    if not valid_emission(prefix,self.header): raise StreamError('Invalid Bi-207 emission identity')
+                    directions=directions[:1]
                 for i, direction in enumerate(directions):
                     norm = sum(v*v for v in direction)
                     if (prefix[1] & (1 << i) and abs(norm-1) > 1e-7) or (not prefix[1] & (1 << i) and norm != 0):
@@ -559,7 +572,8 @@ def analyze(paths, requestdict, cancel=None):
         if metric=='energy':
             energies=set()
             for s in active:
-                energies.update({'na22_prompt':[1274.537],'na22_annihilation':[511.],'co60_1173':[1173.228],'co60_1332':[1332.492]}.get(s.header['role'],[]))
+                from .bi207 import energies_for_role
+                energies.update(energies_for_role(s.header['role']))
             for energy in sorted(energies):
                 markers.extend([{'x':energy,'label':f'γ {energy:g} keV'}, {'x':energy*(1-1/(1+2*energy/510.99895)),'label':f'Compton edge ({energy:g} keV)'}])
         profiles=[s.header.get('profile') for s in active]

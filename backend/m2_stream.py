@@ -249,7 +249,7 @@ class Reader:
             p = Profile.model_validate(self.header.get('profile')).model_dump(mode='json')
             if hashlib.sha256(encode(p).encode()).hexdigest()!=self.header.get('settings_sha256'):
                 raise StreamError('Pulse stream settings do not match their SHA-256.')
-            if self.header.get('isotope') not in ('na22','co60') or any(not isinstance(self.header.get(k),str) or not self.header[k] for k in ('run_id','stream_id','created_utc')):
+            if self.header.get('isotope') not in ('na22','co60','bi207') or any(not isinstance(self.header.get(k),str) or not self.header[k] for k in ('run_id','stream_id','created_utc')):
                 raise StreamError('Pulse stream is missing its run, isotope or stream identity.')
             if self.header.get('class_filter') not in ('all',*CLASS_NAMES):
                 raise StreamError('Invalid pulse stream class filter.')
@@ -271,13 +271,22 @@ class Reader:
             responses=resolved.get('analog_response')
             validate_analog_responses(responses)
             inputs=self.header.get('inputs')
-            roles=['na22_prompt','na22_annihilation'] if self.header['isotope']=='na22' else ['co60_1173','co60_1332']
+            roles=['na22_prompt','na22_annihilation'] if self.header['isotope']=='na22' else ['bi207_gamma','bi207_associated'] if self.header['isotope']=='bi207' else ['co60_1173','co60_1332']
             if not isinstance(inputs,list) or len(inputs)!=2:
                 raise StreamError('Pulse stream requires the two original M1 input snapshots.')
             headers=[item.get('header') if isinstance(item,dict) else None for item in inputs]
             if any(not isinstance(h,dict) or h.get('format')!='twinpals-stream' or h.get('version') not in (6,7)
                    or h.get('role')!=roles[i] for i,h in enumerate(headers)):
                 raise StreamError('Pulse stream input roles or analog PMT snapshots disagree.')
+            if self.header['isotope'] == 'bi207':
+                parent_count = headers[0].get('parent_decays_requested')
+                for item, h in zip(inputs, headers):
+                    events = item.get('completion', {}).get('events')
+                    if (type(parent_count) is not int or parent_count <= 0
+                            or h.get('source_layout') != 'bi207-parent-emission-v1'
+                            or h.get('parent_decays_requested') != parent_count
+                            or type(events) is not int or events < 0):
+                        raise StreamError('Invalid Bi-207 parent or emission count in input snapshots.')
             for h in headers:
                 validate_analog_responses(h.get('analog_response'))
             if headers[0]['analog_response']!=responses or response_calibration(headers[1]['analog_response'])!=response_calibration(responses):
@@ -308,6 +317,15 @@ class Reader:
             raise StreamError('An unfinished pulse stream must keep its .part suffix.')
         return {**done, 'verified': False}
 
+    def _decode_wave(self, payload):
+        meta, data = decode_wave(payload, self.samples)
+        if self.header['isotope'] == 'bi207':
+            from .bi207 import valid_pulse
+            pulses = (*meta['pulses'], *meta['timeline']['pulses'])
+            if not all(valid_pulse(pulse, self.header['inputs']) for pulse in pulses):
+                raise StreamError('Invalid Bi-207 particle or parent in waveform provenance.')
+        return meta, data
+
     def record(self,offset):
         self.file.seek(offset)
         header=self.file.read(FRAME.size)
@@ -316,7 +334,7 @@ class Reader:
         if tag!=b'WAVE' or n>MAX_FRAME: raise StreamError('Invalid waveform frame.')
         payload=self.file.read(n)
         if len(payload)!=n or zlib.crc32(payload)!=crc: raise StreamError('Waveform CRC mismatch or incomplete payload.')
-        return decode_wave(payload,self.samples)
+        return self._decode_wave(payload)
 
     def transport(self,role,record):
         """Call records() first to build the validated transport index."""
@@ -364,7 +382,7 @@ class Reader:
         for offset,tag,crc,payload in frames:
             if zlib.crc32(payload)!=crc: raise StreamError('Pulse frame CRC mismatch.')
             if tag==b'WAVE':
-                value=decode_wave(payload,self.samples)
+                value=self._decode_wave(payload)
             elif tag==b'TRTH':
                 truth=self._decode_transport(payload)
                 value=(truth['role'],truth['record'])

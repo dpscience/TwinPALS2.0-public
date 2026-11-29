@@ -20,10 +20,11 @@ from .m1_resolve import resolve_profile
 from .user_errors import friendly_error
 from .m1_models import referenced_ids
 from .live_analysis import AnalysisStore
+from .streams import ROLES as ROLE_LABELS
 from .storage_health import ensure_capacity,exhausted,space_message,StorageSpaceError
 
 ACTIVE = ('queued','running','stopping')
-ROLES = {'na22':['na22_prompt','na22_annihilation'], 'co60':['co60_1173','co60_1332']}
+ROLES = {'na22':['na22_prompt','na22_annihilation'], 'co60':['co60_1173','co60_1332'], 'bi207':['bi207_gamma','bi207_associated']}
 
 
 def native_path(path):
@@ -119,7 +120,7 @@ class RunManager:
             roles=ROLES[profile['source']]; count=profile['run']['events']
             counts=[count,profile['run']['secondary_events'] if profile['source']=='na22' else count]
             streams=[{'role':role,'path':str(path)+'.part','destination':str(path),'completed':0,'total':n,'status':'queued','eta_s':None,'estimated_finish':None} for role,path,n in zip(roles,paths,counts)]
-            self.run={'id':identifier,'status':'queued','completed':0,'total':sum(counts),'elapsed_s':0.,'rate_events_s':0.,'eta_s':None,'estimated_finish':None,
+            self.run={'id':identifier,'status':'queued','completed':0,'total':(count if profile['source']=='bi207' else sum(counts)),'elapsed_s':0.,'rate_events_s':0.,'eta_s':None,'estimated_finish':None,
                       'threads':resolved['threads'],'message':'Initializing Geant4','streams':streams,'trajectories':[],'profile':profile,'material_names':material_names,'warnings':warnings,'pmt_snapshot':[e for e in entries if e['id'] in [d['pmt_id'] for d in profile['detectors']]]}
             self.cancel.clear(); self.started=time.monotonic(); self.ended=None; self.last_progress=self.started
             self.preview_revision=0; self.preview_versions={}
@@ -143,6 +144,10 @@ class RunManager:
                         'time_origin':'per-stream primary emission; nuclear offsets retained in primary_emission_times_ns',
                         'detectors':['A','B'],'count_semantics':'QE-accepted photons at the photocathode',
                         'depth_semantics':'axial distance from crystal front plane'}
+                if profile['source']=='bi207':
+                    header['source_layout']='bi207-parent-emission-v1'
+                    header['parent_decays_requested']=count
+                    header['time_origin']='Detector response relative to particle emission. The recorded emission offset is relative to the parent decay.'
                 self.analysis.register(header,stream['path'])
             atomic_json(directory/'module1.tpm1',profile)
             self.thread=threading.Thread(target=self._execute,args=(directory,resolved,status,paths),daemon=True,name='TwinPALS-Geant4')
@@ -161,7 +166,7 @@ class RunManager:
             for job_number,indices in enumerate(jobs):
                 if self.cancel.is_set(): break
                 job=copy.deepcopy(resolved)
-                job['source_role']=roles[indices[0]] if resolved['source']=='na22' else 'co60'
+                job['source_role']=roles[indices[0]] if resolved['source']=='na22' else resolved['source']
                 job['events']=self.run['streams'][indices[0]]['total']
                 job['seed']=((resolved['seed']-1+job_number*104729)%2147483646)+1
                 # The file is the lossless queue. UI analysis must never hold
@@ -174,7 +179,7 @@ class RunManager:
                     job['streams'].append({'role':stream['role'],'path':native_path(str(paths[index])+'.part'),'header':header})
                     with self.lock:
                         stream['status']='running'
-                        self.run['message']='Initializing '+stream['role'].replace('na22_prompt','1275 keV').replace('na22_annihilation','511 keV')
+                        self.run['message']='Initializing '+ROLE_LABELS[stream['role']]
                 config_path=directory/f'job-{job_number}.json'; atomic_json(config_path,job)
                 with (directory/f'job-{job_number}.log').open('w',encoding='utf-8') as log:
                     process=subprocess.Popen([str(engine_path(self.root)),'--config',native_path(config_path),'--output',native_path(directory)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
@@ -214,7 +219,7 @@ class RunManager:
                             if message.get('type') in ('progress','finished'):
                                 done=max(0,min(job['events'],int(message.get('completed',0))))
                                 for index in indices: self.run['streams'][index]['completed']=done
-                                self.run['completed']=sum(s['completed'] for s in self.run['streams'])
+                                self.run['completed']=self.run['streams'][0]['completed'] if resolved['source']=='bi207' else sum(s['completed'] for s in self.run['streams'])
                                 self.last_progress=time.monotonic()
                                 if not self.cancel.is_set(): self.run['message']='Simulating'
                             elif message.get('type')=='trajectory':
@@ -250,10 +255,10 @@ class RunManager:
                 with self.lock: self.run['message']='Closing stream'
                 for index in indices:
                     completion=inspect_stream(Path(str(paths[index])+'.part'))['completion']
-                    if completion['status']!='completed' or completion['events']!=job['events']: raise ValueError('Native stream count/status mismatch')
+                    if completion['status']!='completed' or completion.get('parent_decays',completion['events'])!=job['events']: raise ValueError('Native stream count/status mismatch')
                     with self.lock:
-                        self.run['streams'][index]['completed']=job['events']; self.run['streams'][index]['status']='completed'
-                        self.run['completed']=sum(s['completed'] for s in self.run['streams'])
+                        self.run['streams'][index]['records']=completion['events']; self.run['streams'][index]['completed']=job['events']; self.run['streams'][index]['status']='completed'
+                        self.run['completed']=self.run['streams'][0]['completed'] if resolved['source']=='bi207' else sum(s['completed'] for s in self.run['streams'])
             self.analysis.drain(list(self.analysis.followers))
             with self.lock:
                 if self.cancel.is_set():
@@ -267,7 +272,7 @@ class RunManager:
                     for index,path in enumerate(paths):
                         os.replace(str(path)+'.part',path)
                         self.run['streams'][index]['path']=str(path)
-                        self.analysis.finish(roles[index],'completed',self.run['streams'][index]['completed'],path)
+                        self.analysis.finish(roles[index],'completed',self.run['streams'][index]['records'],path)
                     self.run['status']='completed'; self.run['message']='Completed'
         except BaseException as exc:
             process=self.process

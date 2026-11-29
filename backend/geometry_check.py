@@ -11,7 +11,7 @@ from .native_runtime import engine_environment, engine_path
 
 
 def validate_geometry(root, resolved):
-    config={**resolved,'source_role':'na22_prompt' if resolved['source']=='na22' else 'co60','threads':1}
+    config={**resolved,'source_role':'na22_prompt' if resolved['source']=='na22' else resolved['source'],'threads':1}
     with tempfile.TemporaryDirectory(prefix='twinpals-geometry-') as directory:
         path=Path(directory)/'geometry.json'
         path.write_text(json.dumps(config),encoding='utf-8')

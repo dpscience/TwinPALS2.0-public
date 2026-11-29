@@ -4,7 +4,7 @@ TwinPALS is a **digital twin of a positron annihilation lifetime spectrometer**.
 
 [**Explore the TwinPALS website**](https://dpscience.github.io/TwinPALS2.0-public/) to follow the animated detector signal, browse the component catalogue and see how TwinPALS MCP runs a shielding study from a single prompt.
 
-**Cite this software.** Danny Petschke, *TwinPALS 2.0*, version 2.0.3. When publishing results, please also cite Dominik Boras’s 2024 doctoral dissertation on the PALS digital twin. [Software citation (CITATION.cff)](CITATION.cff) · [Boras dissertation (DOI)](https://doi.org/10.25972/OPUS-37663)
+**Cite this software.** Danny Petschke, *TwinPALS 2.0*, version 2.0.4. When publishing results, please also cite Dominik Boras’s 2024 doctoral dissertation on the PALS digital twin. [Software citation (CITATION.cff)](CITATION.cff) · [Boras dissertation (DOI)](https://doi.org/10.25972/OPUS-37663)
 
 TwinPALS is organized into **three modules**, each modelling one stage of a measurement.
 
@@ -24,7 +24,7 @@ A PALS measurement uses the delay between a start and a stop signal to study how
 
 ### Module 1 · Detector response
 
-Choose the isotope, sample and encapsulation, detector geometry, scintillators, optical interfaces and photomultiplier tubes (PMTs). Geant4 follows particle transport, energy deposition and light production. The output records the photoelectron arrivals and their origins for the two channels. The transport view at the top of this page shows how a simulated event reaches the anode. TwinPALS supports Na-22 and the correlated Co-60 cascade. [Detector-response method](docs/mcp/knowledge/detector-response.md)
+Choose the isotope, sample and encapsulation, detector geometry, scintillators, optical interfaces and photomultiplier tubes (PMTs). Geant4 follows particle transport, energy deposition and light production. The output records the photoelectron arrivals and their origins for the two channels. The transport view at the top of this page shows how a simulated event reaches the anode. Available sources include Na-22, the Co-60 cascade and Bi-207. For Bi-207 you can compare the physical 569.7 keV level lifetime with a zero-lifetime reference using the same detector setup. [Detector-response method](docs/mcp/knowledge/detector-response.md)
 
 ### Module 2 · Waveform acquisition
 

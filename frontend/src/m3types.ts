@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 // Scientific basis: Dominik Boras (2024), https://doi.org/10.25972/OPUS-37663
 
+import {bi207LevelTiming} from './m1types';
+
 export type LifetimeGate={phs:{low:number;high:number};area:{enabled:boolean;slope:number;intercept:number;below:number;above:number};shape:{enabled:boolean;rise:number;fall:number;radius_rise:number;radius_fall:number;angle_deg:number}};
 export type LifetimeChannel={polarity:'negative'|'positive';interpolation?:'linear'|'cubic'|'akima';intra_steps?:number;cfd_percent:number;baseline_samples:number;baseline_mode?:'readout'|'pre_pulse';baseline_gap?:number;median_samples:number;minimum_height_mV:number;reject_clipped:boolean;start:LifetimeGate;stop:LifetimeGate};
 export type LifetimeProfile={format:'twinpals-module3';version:1;input_paths:string[];pulse_selection?:'first'|'highest';channels:LifetimeChannel[];workers:number;preview_count:number};
@@ -21,10 +23,10 @@ export type LifetimeData=LifetimeJob & {plots:MeasurementGrid[];spectra:{directi
 export type LifetimeFeature={valid:boolean;reason:string;baseline:number;baseline_region?:{count:number;start_ns:number;end_ns:number};noise:number;height:number;peak_ns:number;cfd_ns:number;cfd_percent?:number;cfd_level_mV?:number;rise_ns:number|null;fall_ns:number|null;area:number;t10?:number|null;t90?:number|null;f90?:number|null;f10?:number|null;support:[number,number]};
 export type PulseRoute={detector:string;primary:number;count:number;cathode_arrival_ns?:[number,number];by_cf?:Record<string,number>;steps:{component:string;process:string;angle_deg:number|null;backscatter:boolean}[];origin:string;birth:string;birth_volume?:string};
 export type WaveTransport={role:number;record:number;volumes?:string[];paths?:PulseRoute[];provenance?:{crystal?:{routes?:{detector:string;primary:number;visits:string[];count:number}[]};anode?:{routes?:{detector:string;primary:number;visits:string[];count:number}[]}}};
-export type LifetimeWave={primary_roles:string[];revision:number;sequence:number;id:number;direction:string|null;dt_ns:number|null;features:LifetimeFeature[];gates:[string|null,string][];samples:number[][];truth:{category:string;subtype?:string|null;annihilation_path?:string|null;prompt_path?:string|null;origin:string;attribution:string;selected:{channel:number;role:number;record:number;decay:number;onset_ns:number;light_origin:string}[][]};transport_truth:WaveTransport[]};
+export type LifetimeWave={primary_roles:string[];revision:number;sequence:number;id:number;direction:string|null;dt_ns:number|null;features:LifetimeFeature[];gates:[string|null,string][];samples:number[][];truth:{category:string;subtype?:string|null;annihilation_path?:string|null;prompt_path?:string|null;origin:string;attribution:string;selected:{channel:number;role:number;record:number;decay:number;onset_ns:number;light_origin:string;particle_kind?:string;primary_energy_keV?:number}[][]};transport_truth:WaveTransport[]};
 export const plotDelayMs=1250;
 export const lifetimeActive=(j:LifetimeJob|null)=>!!j&&['running','pausing','stopping'].includes(j.status);
-export const primaryLabels:Record<string,string>={na22_prompt:'1275 keV',na22_annihilation:'511 keV (pair)',co60_1173:'1173 keV',co60_1332:'1332 keV'};
+export const primaryLabels:Record<string,string>={na22_prompt:'1275 keV',na22_annihilation:'511 keV (pair)',bi207_gamma:'Nuclear photons',bi207_associated:'Associated emissions',co60_1173:'1173 keV',co60_1332:'1332 keV'};
 export const categoryNames:Record<string,string>={correlated:'Same decay · different gamma roles',annihilation_pair:'Same annihilation · two 511 keV photons',same_primary:'Same gamma in A and B',accidental:'Accidental background',pileup_same_decay:'Pile-up · same decay',pileup_multiple_decays:'Pile-up · multiple decays',unresolved:'Unresolved provenance'};
 export const categoryHelp:Record<string,string>={
  correlated:'One contributor in each channel, both from the same decay with different emitted gamma roles.',
@@ -51,4 +53,8 @@ export type Adc={low:number;high:number;height:number;baseline:number;polarity:'
 export type RecordedApparatus={source:Record<string,string>;detectors:Partial<Record<'A'|'B',Record<string,string>>>;instrument?:Partial<Record<'A'|'B',Record<string,string>>>};
 export type TransportInput={path:string;role:string|null;setup?:import('./m1types').Profile;entries?:Pick<import('./types').Entry,'id'|'name'|'properties'>[];maximum_mV?:number[]|null;apparatus?:RecordedApparatus};
 export type SourceStream={path:string;name:string;stream_id:string;run_id:string;class_filter:string;bytes:number;partial:boolean;source:string;activity_Bq:number;created_utc:string;adc:Adc[];lifetimes:{name:string;tau_ns:number;intensity:number;distribution:string}[]; channels:{name?:string;pmt_id?:string;hv_V?:number;threshold_mV?:number;attenuation_dB?:number;cable_delay_ns?:number;tau_ns?:number;order?:number}[];digitizer:{name?:string;adc_bits?:number;samples?:number;rate_GSps?:number};acquisition:{trigger?:string;coincidence_ns?:number;trigger_delay_ns?:number};electronics?:{profile:import('./m2types').RuntimePulseProfile;device:import('./m2types').Component;responses:import('./m2types').AnalogResponse[]};inputs:TransportInput[]};
+export function recordedBi207Timing(stream:SourceStream){
+ const value=stream.inputs?.find(input=>typeof input.setup?.bi207_zero_lifetime==='boolean')?.setup?.bi207_zero_lifetime;
+ return bi207LevelTiming(value);
+}
 export type InputInspection={streams:(SourceStream|null)[];errors:{index:number;message:string}[];conflict:string};

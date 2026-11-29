@@ -11,13 +11,18 @@ import {subtypeFor} from './spectrumSubtypes';
 export const traceColors:Record<string,string>={...classColors,total:'#253f59',superimposed:'#007245'};
 const short:Record<string,string>={total:'Total spectrum',superimposed:'Superimposed spectrum',correlated:'Correlated γ pair',annihilation_pair:'Two 511 keV photons',same_primary:'Shared γ',accidental:'Accidental background',pileup_same_decay:'Same-decay pile-up',pileup_multiple_decays:'Multi-decay pile-up',unresolved:'Unresolved'};
 export function contributionName(key:string,isotope?:string){
+ if(isotope==='bi207'&&key==='correlated')return 'Same decay · distinct emissions';
+ if(isotope==='bi207'&&key==='same_primary')return 'Same emitted particle in A and B';
  if(key==='correlated' && isotope)return categoryNames[key]+' · '+(isotope==='co60'?'Prompt cascade':'Ideal / intended');
  return subtypeFor(key)?.name??categoryNames[key]??short[key]??key;
 }
 export function traceColor(key:string){return traceColors[key]??subtypeFor(key)?.color??'#758695';}
-export function traceLabel(key:string){
- const sub=subtypeFor(key);
- return sub?short[sub.parent]+' · '+sub.name:short[key]??contributionName(key);
+export function traceLabel(key:string,isotope?:string){
+ const sub=subtypeFor(key),parent=sub?.parent??key;
+ let label=short[parent]??contributionName(parent,isotope);
+ if(isotope==='bi207'&&parent==='correlated')label='Distinct emissions';
+ if(isotope==='bi207'&&parent==='same_primary')label='Shared particle';
+ return sub?label+' · '+sub.name:label;
 }
 
 export function contributionExample(kind:string,direction:SpectrumDirection,isotope?:string){
@@ -54,15 +59,22 @@ export function contributionExample(kind:string,direction:SpectrumDirection,isot
    detail='For example, one selected pulse has no associated transport record, or the recorded primary IDs are ambiguous.';
  }
  const gates=direction==='BA'?['Stop','Start']:direction==='SS'?['Stop','Stop']:['Start','Stop'];
- const scope=(sodium?'Na-22 · ':cobalt?'Co-60 · ':'')+(direction==='merged'?'Merged includes both directions. The sketch shows A → B.':spectrumRoles[direction]+'.');
+ if(isotope==='bi207'){
+  photons[0]='Emission A';photons[1]='Emission B';
+  if(kind==='correlated'){photons[0]='Emission A';photons[1]='Emission B';detail='Two distinct emitted particles share the same Bi-207 parent ID. The subtype identifies their origin in each detector.';}
+  if(kind==='same_primary'){photons[0]='Primary';photons[1]='Same primary';detail='Both pulses descend from the same emitted particle, possibly via secondaries.';}
+  if(kind==='pileup_same_decay'||kind==='pileup_multiple_decays'){photons[start]='Overlapping signals';photons[stop]='Partner signal';detail=kind==='pileup_same_decay'?'At least two records overlap one selected pulse. All selected contributions originate in a single Bi-207 parent decay.':'At least two records overlap one selected pulse and the selected pair contains emissions from multiple Bi-207 parents.';}
+  if(kind==='unresolved'){photons[start]='Unknown origin';photons[stop]='Recorded pulse';}
+ }
+ const scope=(isotope==='bi207'?'Bi-207 · ':sodium?'Na-22 · ':cobalt?'Co-60 · ':'')+(direction==='merged'?'Merged includes both directions. The sketch shows A → B.':spectrumRoles[direction]+'.');
  const overlap=kind.startsWith('pileup')?'The digitizer sees the sum. Each simulated contribution extends from its onset through its modeled response tail. Count the responses that overlap the selected lobe. Its end is the first of three consecutive samples within ±max(3 × baseline noise, 0.5% of peak height), or the readout boundary. A second contribution arriving after CF but before baseline recovery still counts. Overlap alone does not establish a shift in CF time.':'';
  const subtype=subtypeFor(kind);
  if(subtype){
-  const nested='Included in '+contributionName(subtype.parent)+'.';
-  const facet=subtype.parent.startsWith('pileup')?'Energies identify the original gammas. The sum counts contributing responses in that detector.':'';
+  const nested='Included in '+contributionName(subtype.parent,isotope)+'.';
+  const facet=subtype.parent.startsWith('pileup')&&isotope!=='bi207'?'Energies identify the original gammas. The sum counts contributing responses in that detector.':'';
   return {photons,gates,start,text:[subtype.description,nested,facet,scope].filter(Boolean).join('\n\n')};
  }
- return {photons,gates,start,text:[categoryHelp[kind],overlap,detail,scope].filter(Boolean).join('\n\n')};
+ return {photons,gates,start,text:[isotope==='bi207'?'':categoryHelp[kind],overlap,detail,scope].filter(Boolean).join('\n\n')};
 }
 
 function PileupWaveform({multiple}:{multiple:boolean}){
@@ -94,7 +106,7 @@ export function ContributionSketch({kind,direction,isotope}:{kind:string;directi
  if(subtype){
   const rows=subtype.rows,h=38+rows.length*33;
   return <svg className="m3-class-sketch" viewBox={'0 0 318 '+h} role="img" aria-label={subtype.name+' contributions in detectors A and B'}>
-   <rect width="318" height={h} rx="5" fill="#f3f7fa"/><text x="12" y="20" fontSize="10.5" fill="#254563">{(subtype.parent==='accidental'||subtype.parent==='pileup_multiple_decays')?(isotope==='co60'?'Co-60 · multiple decays':'Na-22 · multiple decays'):isotope==='co60'?'Co-60 cascade':'Na-22 decay'}</text>
+   <rect width="318" height={h} rx="5" fill="#f3f7fa"/><text x="12" y="20" fontSize="10.5" fill="#254563">{(subtype.parent==='accidental'||subtype.parent==='pileup_multiple_decays')?(isotope==='bi207'?'Bi-207 · multiple decays':isotope==='co60'?'Co-60 · multiple decays':'Na-22 · multiple decays'):isotope==='bi207'?'Bi-207 decay':isotope==='co60'?'Co-60 cascade':'Na-22 decay'}</text>
    {gates.map((gate,i)=><text key={i} x={182+84*i} y="20" textAnchor="middle" fontSize="10" fill="#415c71">{'AB'[i]} · {gate}</text>)}
    {rows.map(([line,...hits],i)=><g key={line+hits.join('/')}><text x="12" y={49+33*i} fontSize="11" fill="#36566a">{line}</text>
     {hits.map((hit,ch)=><g key={ch}><rect x={153+84*ch} y={34+33*i} width="58" height="22" rx="5" fill={hit==='—'?'#eaf0f3':ch?'#e0e7f3':'#d9eeec'}/>
@@ -107,7 +119,7 @@ export function ContributionSketch({kind,direction,isotope}:{kind:string;directi
   route(multiple?sourceY[1]:sourceY[0],y[multiple&&pile?1-start:1]),
   ...(pile?[route(multiple?sourceY[1]:sourceY[0],y[start],multiple?10:-16)]:[])
  ];
- return <>{pile&&<PileupWaveform multiple={multiple}/>}<svg viewBox="0 0 318 99" className="m3-class-sketch" role="img" aria-label={'Example for '+traceLabel(kind)+' in '+spectrumRoles[direction]}>
+ return <>{pile&&<PileupWaveform multiple={multiple}/>}<svg viewBox="0 0 318 99" className="m3-class-sketch" role="img" aria-label={'Example for '+traceLabel(kind,isotope)+' in '+spectrumRoles[direction]}>
   <rect width="318" height="99" rx="5" fill="#f5f8fa"/>
   <g fill="#526f83" fontSize="9.5"><text x="12" y="15">Decay</text><text x="128" y="15">Gamma contribution</text><text x="253" y="15">PHS window</text></g>
   {ends.map((d,i)=><path key={i} d={d} fill="none" stroke={ink} strokeWidth="1.7" strokeDasharray={unknown?'3 3':undefined}/>)}

@@ -20,7 +20,7 @@ export function M2Schematic({profile:p,device,inputs,recorded,onExpand}:{onExpan
  const d=recorded?.digitization??deviceSettings(device),w=d.samples/d.rate_GSps,dead=recorded?.dead??device?.default_dead_ns??0;
  const responses=recorded?.responses??inputs?.streams[0]?.header.analog_response;
  const fmt=(n:number,u:string)=>`${number(n,3)} ${u}`;
- return <section className="acquisition-schematic">{!recorded&&<header><h2>Acquisition chain</h2><span>{inputs?inputs.isotope==='na22'?'Na-22':'Co-60':'Select two Module 1 streams'}</span>{onExpand&&<button type="button" aria-label="Enlarge acquisition chain" title="Enlarge acquisition chain" onClick={onExpand}><Expand size={14}/></button>}</header>}
+ return <section className="acquisition-schematic">{!recorded&&<header><h2>Acquisition chain</h2><span>{inputs?inputs.isotope==='bi207'?'Bi-207':inputs.isotope==='na22'?'Na-22':'Co-60':'Select two Module 1 streams'}</span>{onExpand&&<button type="button" aria-label="Enlarge acquisition chain" title="Enlarge acquisition chain" onClick={onExpand}><Expand size={14}/></button>}</header>}
  <svg className="chain-diagram" style={{'--chain-arrow':'url(#'+arrow+')'} as CSSProperties} viewBox="0 0 1120 644" role="img" aria-label="Two photomultiplier channels through attenuation and cable delay into a common digitizer, trigger and acquisition window">
  <style>{chainStyles}</style>
  <defs><marker id={arrow} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10" fill="none" stroke="currentColor"/></marker></defs>

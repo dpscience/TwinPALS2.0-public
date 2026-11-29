@@ -101,6 +101,10 @@ def _project(buffer, mapped, index, provenance, first, last):
 
 def import_completed(store, buffer, workers):
     """Return False to resume with the reference reader at the last published event."""
+    # The native index interprets all three slots as photon directions.
+    # Bi-207 uses the two inactive slots for parent and particle identity.
+    if buffer.header['role'].startswith('bi207_'):
+        return False
     lib = binding()
     if lib is None:
         return False

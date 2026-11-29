@@ -11,7 +11,7 @@ LABELS={'distance_mm':'Position → Distance','vertical_offset_mm':'Position →
  'diameter_mm':'Diameter','width_mm':'Width','height_mm':'Height','thickness_mm':'Thickness',
  'coupling_mm':'Optical assembly → Coupling thickness','window_mm':'Optical assembly → Window thickness',
  'radius_mm':'Emission region → Radius','foil_thickness_mm':'Encapsulation foil → Thickness','foil_diameter_mm':'Encapsulation foil → Diameter',
- 'events':'1275-keV events / Co-60 cascades','secondary_events':'511-keV pairs','seed':'Seed','threads':'CPU threads',
+ 'events':'Primary events / parent decays','secondary_events':'511-keV pairs','seed':'Seed','threads':'CPU threads',
  'trajectory_sample_limit':'Saved preview samples','bins':'Bins','density_g_cm3':'Composition → Density',
  'light_yield_per_MeV':'Emission → Light yield','rise_time_ns':'Rise time','decay_time_ns':'Decay time','fraction':'Photon fraction',
  'resolution_scale':'Emission → Count fluctuation scale','refractive_index':'Optical properties → Refractive index',

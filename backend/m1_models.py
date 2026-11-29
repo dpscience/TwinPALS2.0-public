@@ -116,7 +116,8 @@ class Profile(StrictModel):
     format: Literal['twinpals-module1-profile'] = 'twinpals-module1-profile'
     version: Literal[8] = 8
     name: str = Field('Module 1', min_length=1, max_length=160)
-    source: Literal['na22', 'co60'] = 'na22'
+    source: Literal['na22', 'co60', 'bi207'] = 'na22'
+    bi207_zero_lifetime: bool = False
     source_geometry: SourceGeometry = Field(default_factory=SourceGeometry)
     assembly: Assembly = Field(default_factory=Assembly)
     detectors: list[Detector] = Field(default_factory=lambda: [Detector(id='A'), Detector(id='B', azimuth_deg=180)], min_length=2, max_length=2)

@@ -98,7 +98,7 @@ struct Configuration {
         threads = static_cast<int>(number(document, "threads", 1, 256));
         for (auto key : {"events", "seed", "threads"}) require(document.at(key).is_number_integer(), std::string(key) + " must be integral");
         sourceRole = document.at("source_role").get<std::string>();
-        require(sourceRole == "na22_prompt" || sourceRole == "na22_annihilation" || sourceRole == "co60", "Invalid source_role");
+        require(sourceRole == "na22_prompt" || sourceRole == "na22_annihilation" || sourceRole == "co60" || sourceRole == "bi207", "Invalid source_role");
         require(document.at("detectors").is_array() && document.at("detectors").size() == 2, "Exactly two detectors required");
         for (const auto& d : document.at("detectors")) detectors.emplace_back(d);
         sourceGeometry = document.value("source_geometry", json::object());

@@ -26,8 +26,8 @@ import {Field} from './Fields';
 import {usePreference} from './Preferences';
 import {api,downloadJson,duration,number} from './api';
 
-export const roleNames:Record<string,string>={na22_prompt:'Na-22 · 1275 keV',na22_annihilation:'Na-22 · 511 keV (pair)',co60_1173:'Co-60 · 1173 keV',co60_1332:'Co-60 · 1332 keV'};
-export const roleColors:Record<string,string>={na22_prompt:'#198f8c',na22_annihilation:'#9870ca',co60_1173:'#227bb0',co60_1332:'#c58a32'};
+export const roleNames:Record<string,string>={na22_prompt:'Na-22 · 1275 keV',na22_annihilation:'Na-22 · 511 keV (pair)',bi207_gamma:'Bi-207 · nuclear photons',bi207_associated:'Bi-207 · associated emissions',co60_1173:'Co-60 · 1173 keV',co60_1332:'Co-60 · 1332 keV'};
+export const roleColors:Record<string,string>={na22_prompt:'#198f8c',na22_annihilation:'#9870ca',bi207_gamma:'#187d82',bi207_associated:'#a6683d',co60_1173:'#227bb0',co60_1332:'#c58a32'};
 export const sections=[['source','Source'],['A','A'],['B','B'],['shield','Shield'],['physics','Physics'],['run','Run']];
 export const active=(run:M1Run|null)=>run?.status==='running'||run?.status==='queued'||run?.status==='stopping';
 

@@ -216,6 +216,7 @@ static G4ThreeVector isotropic() {
 }
 static json vectorJson(const G4ThreeVector& v, double unit = 1.) { return json::array({v.x() / unit, v.y() / unit, v.z() / unit}); }
 
+#include "bi207_source.hpp"
 #include "cathode_film.hpp"
 #include "config_geometry.hpp"
 #include "optical_boundary.hpp"
@@ -230,6 +231,7 @@ public:
         // Decay initialization resets shared EM defaults; install option4 afterwards.
         std::cerr << "[TwinPALS] Creating EM physics\n";
         RegisterPhysics(new G4EmStandardPhysics_option4(0));
+        if(config.sourceRole=="bi207"){G4EmParameters::Instance()->SetFluo(true);G4EmParameters::Instance()->SetAuger(true);}
         std::cerr << "[TwinPALS] Creating optical physics\n";
         RegisterPhysics(new G4OpticalPhysics(0));
         G4OpticalParameters::Instance()->SetProcessActivation("Cerenkov", config.includeCherenkov);

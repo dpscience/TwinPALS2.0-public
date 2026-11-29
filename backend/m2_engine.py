@@ -276,7 +276,7 @@ class PulseManager:
                 resolved['warnings'].append(f'Channel {"AB"[ch]}: the largest stored isolated pulse is {peak:.3g} mV after attenuation. Available headroom is {rail:.3g} mV. Use more than {needed:.2f} dB attenuation for isolated pulses; pile-up and noise can require additional headroom. Input bandwidth can reduce the peak.')
             if not math.isclose(r['load_ohm'],p['digitization']['input_impedance_ohm'],rel_tol=1e-8):
                 resolved['warnings'].append(f'Channel {"AB"[ch]}: M1 voltage is defined across {r["load_ohm"]:g} ohm; this digitizer input is {p["digitization"]["input_impedance_ohm"]:g} ohm. Use a matched output/load or regenerate M1. Voltage is not rescaled a second time; cable and termination changes are not simulated.')
-        maximum=info['max_decays'] if p['shuffle'] else min(info['counts'])
+        maximum=info['max_decays'] if p['shuffle'] or info['isotope']=='bi207' else min(info['counts'])
         resolved['source_capacity']=maximum
         if info['isotope']=='co60':
             resolved['warnings'].append('Co-60 uses prompt correlated cascades. Positron lifetime components are ignored.')
@@ -383,7 +383,7 @@ class PulseManager:
             from .waveform_workers import WaveformWorkers,process_count
             threads=resolve_threads(p.get('threads',0),max(info['counts']))
             step=min(p['acquisition']['trigger_step_ns'],1/p['digitization']['rate_GSps']/4)
-            if threads>1 and min(info['counts'])>=8192 and p['acquisition']['dead_ns']>=2048*step and scan_binding() is not None:
+            if info['isotope']!='bi207' and threads>1 and min(info['counts'])>=8192 and p['acquisition']['dead_ns']>=2048*step and scan_binding() is not None:
                 workers=process_count(threads,p['digitization']['samples'])
                 early_workers=WaveformWorkers(resolved,workers,self.cancel,responses=[s['header']['analog_response'] for s in info['streams']])
                 early_workers.warm(workers);resolved['_waveform_workers']=early_workers

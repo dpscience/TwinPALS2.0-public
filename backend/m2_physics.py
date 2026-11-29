@@ -37,10 +37,12 @@ def input_info(paths):
     by_role = {i['header']['role']: i for i in info}
     if set(by_role) == {'na22_prompt', 'na22_annihilation'}:
         isotope, roles = 'na22', ['na22_prompt', 'na22_annihilation']
+    elif set(by_role) == {'bi207_gamma','bi207_associated'}:
+        isotope, roles = 'bi207', ['bi207_gamma','bi207_associated']
     elif set(by_role) == {'co60_1173', 'co60_1332'}:
         isotope, roles = 'co60', ['co60_1173', 'co60_1332']
     else:
-        raise ValueError('Input streams: select Na-22 1275 + 511, or Co-60 1173 + 1332. Do not mix isotopes or duplicate primary types.')
+        raise ValueError('Input streams: select both Na-22, Co-60 or Bi-207 transport streams. Do not mix isotopes or duplicate primary types.')
     ordered = [by_role[r] for r in roles]
     for field in ('run_id', 'settings_sha256'):
         values = [i['header'].get(field) for i in ordered]
@@ -49,9 +51,16 @@ def input_info(paths):
     if ordered[0]['header'].get('stream_id') == ordered[1]['header'].get('stream_id'):
         raise ValueError('The same stream cannot be selected twice.')
     counts = [i['completion']['events'] for i in ordered]
-    if not all(counts): raise ValueError('Both input streams must contain events.')
+    if not any(counts):
+        raise StreamError('The input files contain no transported emissions.')
+    if isotope != "bi207" and not all(counts): raise ValueError('Both input streams must contain events.')
     if isotope == 'co60' and counts[0] != counts[1]:
         raise ValueError('Co-60 cascade streams must have equal event counts and matching event IDs.')
+    capacity=counts[0]*counts[1] if isotope=='na22' else counts[0]
+    if isotope=='bi207':
+        capacity=ordered[0]['completion'].get('parent_decays')
+        if not capacity or any(s['completion'].get('parent_decays')!=capacity or s['header'].get('parent_decays_requested')!=capacity for s in ordered):
+            raise StreamError('Bi-207 streams must describe the same completed set of parent decays.')
     maxima=[max(s['completion'].get('eligible_maximum_mV',s['completion'].get('observed_maximum_mV',[0.,0.]))[ch] for s in ordered) for ch in range(2)]
     detector_counts=[s['completion'].get('detector_counts') for s in ordered]
     eligible=[s['completion'].get('eligible_response_counts', c['response'] if c else None)
@@ -68,7 +77,7 @@ def input_info(paths):
             'detector_counts':detector_counts,'eligible_response_counts':eligible,'directional_combinations':directional,
             'physics':ordered[0]['header']['physics'],
             'pulse_origin_counts':[s['completion'].get('pulse_origin_counts') for s in ordered],
-            'max_decays': counts[0]*counts[1] if isotope == 'na22' else counts[0]}
+            'max_decays': capacity}
 
 
 class AnalogLibrary:
@@ -103,7 +112,7 @@ class AnalogLibrary:
 
 def load_libraries(info, cancel, progress):
     """CRC-validate summaries and analog frames; retain offsets, not every PE in RAM."""
-    if not info.get('_reference_reader',False):
+    if info['isotope']!='bi207' and not info.get('_reference_reader',False):
         from .native_transport_index import binding,load,ReferenceValidation
         if binding() is not None:
             try:return load(info,cancel,progress)
@@ -124,6 +133,8 @@ def load_libraries(info, cancel, progress):
                 raise StreamError('An input stream changed after setup validation. Check the input files again.')
             library=AnalogLibrary(info['streams'][index]['path'],info['counts'][index],snapshot.header['analog_response'])
             values=library.values
+            if info['isotope']=='bi207':
+                library.emissions=np.empty(len(values),dtype=[('parent','<u4'),('kind','u1'),('line','<u2'),('energy','<f8'),('level','<u2'),('ordinal','<u4'),('offset','<f8')])
             # Co-60 prefixes carry the complete correlated cascade kinematics.
             prefixes = np.empty((len(values), 15), dtype=np.float64) if info['isotope'] == 'co60' and index == 0 else None
             interactions=np.zeros((len(values),2),dtype=bool) if info['isotope']=='co60' and index==0 else None
@@ -131,6 +142,9 @@ def load_libraries(info, cancel, progress):
                 if row >= len(values): raise StreamError('Input count changed after checking.')
                 if row % 2048 == 0:
                     cancel(); progress(done / total)
+                if info['isotope']=='bi207':
+                    library.emissions[row]=tuple(prefix[8:15])
+                    if row and prefix[8]<library.emissions['parent'][row-1]:raise StreamError('Bi-207 parent IDs must be ordered.')
                 values[row] = tuple(v for d in ds for v in ((d[1],d[3]) if d[0]&4 else (0.,0.)))
                 library.light_origins[row]=[(int(d[0])>>4)&3 for d in ds]
                 library.index[row]=snapshot.analog_offset,len(snapshot.analog[0]),len(snapshot.analog[1])
@@ -179,6 +193,11 @@ def pair_indices(n1, n2, count, isotope, shuffle, rng):
 
 def source_pulses(resolved, info, libraries, rng, cancel, count):
     p = resolved['profile']; n = count
+    if info['isotope']=='bi207':
+        source=SourceBatches(resolved,info,libraries,rng,cancel,batch_size=count)
+        if not 0<count<=source.capacity:raise ValueError('Invalid Bi-207 parent count')
+        batch=next(source)
+        return batch,source.clock,{'first_record_ids':source.first_record_ids,'source_decays':count}
     a, b = pair_indices(*info['counts'], n, info['isotope'], p['shuffle'], rng)
     times = np.cumsum(rng.exponential(1e9 / p['activity_Bq'], n))
     lifetime = np.zeros(n); component = np.zeros(n, dtype=np.uint16)
@@ -225,15 +244,17 @@ class SourceBatches:
         components=self.p.get('lifetimes',[])
         self.discrete_taus=(np.array([c['tau_ns'] for c in components])
                             if all(c.get('distribution','discrete')=='discrete' for c in components) else None)
-        self.capacity=info['max_decays'] if self.p['shuffle'] else min(info['counts'])
+        self.bi207=info['isotope']=='bi207'
+        self.capacity=info['max_decays'] if self.p['shuffle'] or self.bi207 else min(info['counts'])
         self.generated=0; self.clock=0.; self.watermark_ns=-math.inf
         self.processed=0;self._source_times=deque();self._retired=0
         self.first_record_ids=None
+        self.n1=self.capacity if self.bi207 else self.n1
         self.a=rng.permutation(self.n1) if self.p['shuffle'] else np.arange(self.n1)
-        self.b=rng.permutation(self.n2) if self.p['shuffle'] else np.arange(self.n2)
-        self.minimum_offset=min(float(lib.start[:,ch].min())+self.p['channels'][ch]['cable_delay_ns'] for lib in libraries for ch in range(2))
+        self.b=None if self.bi207 else (rng.permutation(self.n2) if self.p['shuffle'] else np.arange(self.n2))
+        self.minimum_offset=min(float(lib.start[:,ch].min())+self.p['channels'][ch]['cable_delay_ns'] for lib in libraries if len(lib) for ch in range(2))
         self.emitter=None
-        if all(isinstance(lib,AnalogLibrary) for lib in libraries):
+        if not self.bi207 and all(isinstance(lib,AnalogLibrary) for lib in libraries):
             from .native_acquisition import binding,SourceEmitter
             fn=getattr(binding(),'tp_source_pulses',None)
             if fn is not None:self.emitter=SourceEmitter(fn,libraries,self.p['channels'])
@@ -274,10 +295,19 @@ class SourceBatches:
         n=min(self.batch_size,self.capacity-self.generated)
         if not n:raise StopIteration
         k=np.arange(self.generated,self.generated+n,dtype=np.int64)
-        if self.info['isotope']=='co60':a=self.a[k];b=a.copy()
+        if self.bi207 or self.info['isotope']=='co60':a=self.a[k];b=a.copy()
         elif not self.p['shuffle']:a=k;b=k.copy()
         else:a=self.a[k%self.n1];b=self.b[(k%self.n1+k//self.n1)%self.n2]
-        if self.first_record_ids is None:self.first_record_ids=[int(a[0]),int(b[0])]
+        if self.first_record_ids is None:
+            if self.bi207:
+                parent = int(a[0])
+                self.first_record_ids = []
+                for library in self.libraries:
+                    ids = library.emissions["parent"]
+                    first = int(np.searchsorted(ids, parent))
+                    self.first_record_ids.append(first if first < len(ids) and ids[first] == parent else None)
+            else:
+                self.first_record_ids = [int(a[0]), int(b[0])]
         times=self.clock+np.cumsum(self.rng.exponential(1e9/self.p['activity_Bq'],n))
         self._source_times.append(times)
         lifetime=np.zeros(n);component=np.zeros(n,dtype=np.uint16)
@@ -290,18 +320,31 @@ class SourceBatches:
             return batch
         pieces=[]
         for role,(indices,library) in enumerate(zip((a,b),self.libraries)):
+            if self.bi207:
+                parent=library.emissions['parent']
+                lo = np.searchsorted(parent, indices, 'left')
+                hi = np.searchsorted(parent, indices, 'right')
+                multiplicity = hi - lo
+                owner = np.repeat(np.arange(n), multiplicity)
+                # The rows for each parent occupy a contiguous slice in this projection.
+                starts = np.cumsum(multiplicity) - multiplicity
+                indices = lo[owner] + np.arange(len(owner)) - starts[owner]
+            else:
+                owner=np.arange(n)
             values=library[indices]
             for ch in range(2):
                 valid=values[:,2*ch]>0;records=indices[valid]
                 arr=np.zeros(len(records),dtype=PULSE_DTYPE)
-                arr['origin']=times[valid]+self.p['channels'][ch]['cable_delay_ns']+(lifetime[valid] if role==1 else 0)
+                local=owner[valid]
+                offsets=library.emissions['offset'][records] if self.bi207 else lifetime[local] if role==1 else 0
+                arr['origin']=times[local]+self.p['channels'][ch]['cable_delay_ns']+offsets
                 arr['time']=arr['origin']+library.start[records,ch]
                 arr['span']=library.span[records,ch]
                 arr['light_origin']=library.light_origins[records,ch]
                 arr['height']=library.peaks[records,ch]*10**(-self.p['channels'][ch]['attenuation_dB']/20)
                 arr['peak_time']=arr['time'];arr['channel']=ch;arr['role']=role
-                arr['decay']=k[valid];arr['record']=records
-                arr['source_time']=times[valid];arr['lifetime']=lifetime[valid];arr['component']=component[valid]
+                arr['decay']=k[local];arr['record']=records
+                arr['source_time']=times[local];arr['lifetime']=offsets if self.bi207 else lifetime[local];arr['component']=component[local]
                 pieces.append(arr)
         self.generated+=n;self.clock=float(times[-1])
         self.watermark_ns=self.clock+self.minimum_offset
@@ -325,7 +368,7 @@ def acquire_batched(source, resolved, rng, cancel, progress):
     workers=resolve_threads(resolved['profile'].get('threads',0),max(1,source.capacity))
     p=resolved['profile'];step=min(p['acquisition']['trigger_step_ns'],1/p['digitization']['rate_GSps']/4)
     from .native_acquisition import binding
-    if (workers>1 and not resolved.get('_reference_trigger_scan',False) and p['acquisition']['dead_ns']>=step*2048
+    if (not getattr(source,'bi207',False) and workers>1 and not resolved.get('_reference_trigger_scan',False) and p['acquisition']['dead_ns']>=step*2048
             and len(resolved.get('_libraries',[]))==2 and all(isinstance(v,AnalogLibrary) for v in resolved['_libraries']) and binding() is not None):
         from .waveform_workers import WaveformWorkers,process_count
         runtime={**resolved,'_defer_waveforms':True,'_batch_windows':True}
@@ -341,7 +384,11 @@ def acquire_batched(source, resolved, rng, cancel, progress):
             finally:rows.close();dispatcher.close()
         return
     with ThreadPoolExecutor(max_workers=workers,thread_name_prefix='M2-analog') as pool:
-        yield from _acquire_batched(source,resolved,rng,cancel,progress,pool)
+        for meta,data in _acquire_batched(source,resolved,rng,cancel,progress,pool):
+            if getattr(source,'bi207',False):
+                from .bi207 import annotate_sweep
+                annotate_sweep(meta,source.libraries)
+            yield meta,data
 
 
 def _acquire_batched(source, resolved, rng, cancel, progress, pool):

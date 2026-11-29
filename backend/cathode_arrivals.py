@@ -32,7 +32,7 @@ def arrival_plot(arrivals, event_id, role, bins=120):
                   for i, n in enumerate(counts)]))
         summary.append(dict(detector='AB'[ch], count=int(a.size),
                             mean_ns=float(a.mean()) if a.size else None))
-    return dict(title='Cathode arrival times', xLabel='Time after gamma emission (ns)',
+    return dict(title='Cathode arrival times', xLabel='Time after primary emission (ns)',
         yLabel='Accepted photons / bin', event_id=event_id, role=role,
         series=series, summary=summary,
         markers=[dict(x=s['mean_ns'], label=f"Mean {s['detector']} · {s['mean_ns']:.3f} ns",
