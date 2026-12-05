@@ -92,6 +92,20 @@ def apply(db, releases, factory, validate, encode):
             inserted = db.execute('INSERT OR IGNORE INTO materials VALUES(?,?,?)',
                                   (key, source['category'], encode(source)))
             changed |= inserted.rowcount == 1
+        for key in release.get('replace_builtin_ids', []):
+            source = factory.get(key)
+            saved = db.execute('SELECT payload FROM materials WHERE id=?', (key,)).fetchone()
+            if source is None or saved is None:
+                continue
+            original = json.loads(saved[0])
+            if not original['builtin'] or original['category'] != source['category']:
+                continue
+            replacement = dict(source, revision=original['revision'])
+            if replacement != original:
+                replacement['revision'] = max(source['revision'], original['revision'] + 1)
+                db.execute('UPDATE materials SET payload=? WHERE id=?', (encode(replacement), key))
+                resolve_review(db, replacement)
+                changed = True
         for group in release['additions']:
             for key in group['ids']:
                 saved = db.execute('SELECT payload FROM materials WHERE id=?', (key,)).fetchone()

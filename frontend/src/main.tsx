@@ -11,6 +11,7 @@ import './pmtOptics.css';
 import './workbench.css';
 import './module2.css';
 import './plot-workbench.css';
+import './wavelength.css';
 import {PreferencesProvider} from './Preferences';
 const Observer=React.lazy(()=>import('./StudyObserver'));
 const workspace=location.pathname==='/observe'?<React.Suspense><Observer/></React.Suspense>:<App/>;

@@ -166,20 +166,13 @@ def main():
             except urllib.error.HTTPError as exc:assert exc.code==423
             state=request(base,"/api/m1/state")
             assert Path(state['database_path']).resolve()==target/'data/catalogue.tpdb'
-            assert len(state['entries'])==len(json.loads((target/'seed/factory_catalogue.json').read_text(encoding='utf-8'))['items']) and 'entries' not in state['profile']
+            assert 'entries' not in state['profile']
+            factory=json.loads((target/'seed/factory_catalogue.json').read_text(encoding='utf-8'))['items']
             catalogue={entry['id']:entry for entry in state['entries']}
-            assert 'labr3-ce' not in catalogue
-            assert catalogue['cebr3']['properties']['absorption_length_mm']==1000000
-            assert not any(c['name']=='absorption_length' for c in catalogue['cebr3']['curves'])
-            assert any('assumed' in ref.get('comment','').lower() and 'absorption_length' in ref.get('properties',[])
-                       for ref in catalogue['cebr3']['provenance']['references'])
+            assert len(factory)==len(catalogue)==len(state['entries'])
+            for entry in factory:
+                assert catalogue[entry['id']]==entry, f"Installed factory entry differs from its seed: {entry['id']}"
             assert len(request(base,'/api/materials/standards')['items'])==309
-            if catalogue['bc422q-05']['builtin']:
-                assert catalogue['bc422q-05']['properties']['light_yield_per_MeV']==2900
-                assert 'O' in catalogue['bc422q-05']['properties']['composition']
-            if catalogue['ej232q-05']['builtin']:
-                loss=next(c for c in catalogue['ej232q-05']['curves'] if c['name']=='absorption_length')
-                assert all(y==100 for x,y in loss['points'])
             assert Path(state["folder"]).resolve().is_relative_to(target.resolve())
             import copy
             import sys

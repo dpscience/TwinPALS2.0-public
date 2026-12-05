@@ -90,6 +90,7 @@ def checked_events(payload, role, start, minimum_energy_keV=0, header=None):
 class EventBuffer:
     def __init__(self, header, path):
         self.header = header
+        self.wavelength = None
         self.minimum_energy = minimum_energy(header)
         self.path = str(path)
         self.chunks = []
@@ -372,6 +373,20 @@ class AnalysisStore:
                 self.density_thread.start()
             self.density_condition.notify()
 
+    def wavelength_bank(self, since):
+        with self.lock:
+            buffers = list(self.buffers.items())
+        bank = {}
+        for role, buffer in buffers:
+            with buffer.lock:
+                definition = buffer.header.get('wavelength')
+                snapshot = buffer.wavelength
+                legacy = buffer.loaded_bytes > 0 and definition is None
+            bank[role] = dict(definition=definition, snapshot=snapshot, legacy=legacy)
+        version = '|'.join(f"{role}:{v['legacy']}:{bool(v['definition'])}:{v['snapshot']['events'] if v['snapshot'] else -1}"
+                           for role, v in bank.items())
+        return dict(wavelength_version=version, wavelength=bank if version != since else None)
+
     def density_bank(self, request):
         if self.storage_error:raise StorageSpaceError(self.storage_error)
         bins=request.get('bins',120)
@@ -383,8 +398,11 @@ class AnalysisStore:
             failure=self.density_errors.get(('A','all',bins))
         if not ready:self._prewarm_density()
         if failure:raise StreamError('Density views could not be calculated: '+failure[1])
-        return dict(data=result if ready and result['version']!=request.get('since') else None,
-                    loading=not ready,version=result['version'] if ready else 0)
+        reply = dict(data=result if ready and result['version']!=request.get('since') else None,
+                     loading=not ready,version=result['version'] if ready else 0)
+        if 'wavelength_since' in request:
+            reply.update(self.wavelength_bank(request['wavelength_since']))
+        return reply
 
     def feed(self, message):
         role = message['role']
@@ -538,6 +556,11 @@ class AnalysisStore:
                             pending.extend(payload)
                             if len(pending) >= 4096*EVENT_BYTES:
                                 commit()
+                        elif tag == b'WLEN':
+                            from .wavelength import read_snapshot
+                            snapshot = read_snapshot(payload, b.header, b.count + len(pending)//EVENT_BYTES)
+                            with b.lock:
+                                b.wavelength = snapshot
                         elif tag == b'TRAK':
                             preview=_json(payload)
                             if last_tree is None or last_analog is None: raise StreamError('Preview has no preceding event ancestry')

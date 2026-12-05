@@ -9,11 +9,15 @@ import {reportDensity} from './reportDensity';
 import type {ReportPlot} from './reportDensity';
 import { downloadBlob } from './Plot';
 import {reportIcon,reportCitation,reportHeader,reportMetrics,reportStyle} from './reportLayout';
+import {wavelengthCounts} from './wavelengthData';
+import {reportWavelength} from './reportWavelength';
+import type {WavelengthBank} from './wavelengthData';
+import type {ViewSettings} from './Preferences';
 
 type ReportFigure={title:string;alt:string;src:string};
 
 // This function is embedded verbatim. Keep it dependency-free so reports work offline.
-function reportClient(compute:typeof plotRanges,panelLayout:typeof plotPanels,densityRender:typeof reportDensity,omission:typeof intervalAnnotation,channelPalette:readonly string[],renderOutcomes:typeof reportOutcomes){
+function reportClient(compute:typeof plotRanges,panelLayout:typeof plotPanels,densityRender:typeof reportDensity,omission:typeof intervalAnnotation,channelPalette:readonly string[],renderOutcomes:typeof reportOutcomes,renderWavelength:typeof reportWavelength,counts:typeof wavelengthCounts){
  const data=JSON.parse(document.getElementById('report-data')!.textContent!) as {figure?:ReportFigure;profile:unknown;plots:ReportPlot[];metadata:Record<string,unknown>};
  const save=(text:string,name:string,type='text/plain')=>{const url=URL.createObjectURL(new Blob([text],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  const byId=(id:string)=>document.getElementById(id)!;
@@ -50,7 +54,7 @@ function reportClient(compute:typeof plotRanges,panelLayout:typeof plotPanels,de
   figure.className='plot-card setup-figure';figure.append(image);byId('setup-view').append(heading,figure);
  }
  const NS='http://www.w3.org/2000/svg';
- data.plots.forEach((plot,index)=>{
+ function drawPlot(plot:ReportPlot,index:number,target:HTMLElement){
   const card=document.createElement('section');card.className='plot-card';const heading=document.createElement('div');heading.className='report-plot-heading';const title=document.createElement('h3');title.textContent=plot.title;heading.append(title);card.append(heading);
   if(plot.title.startsWith('Crystal · '))card.dataset.basis='crystal';
   if(plot.title.startsWith('Anode · '))card.dataset.basis='anode';
@@ -62,7 +66,7 @@ function reportClient(compute:typeof plotRanges,panelLayout:typeof plotPanels,de
   }
   if(plot.density){document.getElementById('density-section')!.hidden=false;document.getElementById('density-plots')!.append(card);densityRender(card,plot);return;}
   const tools=document.createElement('div');tools.className='plot-actions';const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 800 300');svg.setAttribute('font-family','system-ui, sans-serif');card.append(svg);
-  const legend=document.createElement('div');legend.className='legend';card.append(legend);if(plot.note){const note=document.createElement('p');note.textContent=plot.note;card.append(note);}card.append(tools);byId('plots').append(card);
+  const legend=document.createElement('div');legend.className='legend';card.append(legend);if(plot.note){const note=document.createElement('p');note.textContent=plot.note;card.append(note);}card.append(tools);target.append(card);
   const xs=[...plot.series.flatMap(s=>s.points.map(p=>p[0])),...(plot.extent??[]),...(plot.markers??[]).map(m=>m.x),...(plot.bands??[]).flatMap(b=>[b.low,b.high])];let extent:[number,number]=xs.length?[Math.min(...xs),Math.max(...xs)]:[0,1];if(extent[0]===extent[1])extent=[extent[0],extent[0]+1];extent=plot.focusX??extent;const right=plot.omittedTail?650:782,pw=right-65;let range=[...extent],hidden:string[]=[],yrange:number[]|null=null,axisY=[0,1],drag:{x:number;y:number}|null=null;
   const el=(tag:string,attributes:Record<string,string|number>,text?:string)=>{const n=document.createElementNS(NS,tag);Object.entries(attributes).forEach(([k,v])=>n.setAttribute(k,String(v)));if(text)n.textContent=text;svg.append(n);return n;};
   const lockedY=!!(plot.fixedY||plot.panelY?.length);
@@ -96,7 +100,13 @@ function reportClient(compute:typeof plotRanges,panelLayout:typeof plotPanels,de
   svg.onpointerup=e=>{const p=point(e);if(drag&&Math.abs(p.x-drag.x)>4&&(lockedY||Math.abs(p.y-drag.y)>4)){const toX=(x:number)=>range[0]+(x-65)/pw*(range[1]-range[0]),toY=(y:number)=>axisY[0]+(256-y)/234*(axisY[1]-axisY[0]);yrange=lockedY?null:[toY(Math.max(p.y,drag.y)),toY(Math.min(p.y,drag.y))];range=[toX(Math.min(p.x,drag.x)),toX(Math.max(p.x,drag.x))];}drag=null;if(svg.hasPointerCapture(e.pointerId))svg.releasePointerCapture(e.pointerId);if(moved)render();};
   svg.onpointercancel=()=>{drag=null;if(moved)render();};
   svg.ondblclick=e=>{e.preventDefault();drag=null;range=[...extent];yrange=null;render();};render();
- });
+ }
+ data.plots.forEach((plot,index)=>drawPlot(plot,index,byId('plots')));
+ if(!isAcquisition && data.metadata.wavelength){
+  renderWavelength(byId('wavelength-section'),data.metadata.wavelength as WavelengthBank,
+   (data.metadata.wavelengthSelection??{}) as Partial<ViewSettings['detector_inset']>,roles,counts,
+   (plot,target)=>drawPlot(plot,data.plots.length,target));
+ }
  const basis=document.getElementById('response-basis') as HTMLSelectElement|null;
  if(basis){
   const cards=byId('plots').querySelectorAll<HTMLElement>('[data-basis]');
@@ -118,10 +128,11 @@ export function reportHTML(profile:unknown,plots:ReportPlot[],metadata:Record<st
  <main><section id="setup-view"></section>
  <div class="section-head"><h2>${acquisition?'Pulse distributions':'Detector distributions'}</h2>${acquisition?'':'<label>Response <select id="response-basis"><option value="both">Crystal and anode</option><option value="crystal">Crystal</option><option value="anode">Anode</option></select></label>'}</div>
  <div id="plots" class="grid histograms"></div>
+ ${acquisition?'':'<details id="wavelength-section" class="report-section" hidden><summary>Photon wavelengths</summary></details>'}
  <details id="density-section" class="report-section" hidden><summary>${acquisition?'Pulse persistence':'Cathode maps and pulse persistence'}</summary><div id="density-plots" class="grid"></div></details>
  <details id="outcomes-section" class="report-section" hidden><summary>Event outcomes</summary><div id="origin-summary"></div></details>
  <details class="report-section"><summary>Recorded streams</summary><p class="meta" id="physics"></p><table><thead><tr><th>File</th><th>Stream</th><th>${acquisition?'Pairs':'Events'}</th><th>Recorded</th></tr></thead><tbody id="streams"></tbody></table></details>${reportCitation}</main>
- <script type="application/json" id="report-data">${encoded}</script><script>(${reportClient.toString()})(${plotRanges.toString()},${plotPanels.toString()},${reportDensity.toString()},${intervalAnnotation.toString()},${JSON.stringify(channelColors)},${reportOutcomes.toString()});</script></body></html>`;
+ <script type="application/json" id="report-data">${encoded}</script><script>(${reportClient.toString()})(${plotRanges.toString()},${plotPanels.toString()},${reportDensity.toString()},${intervalAnnotation.toString()},${JSON.stringify(channelColors)},${reportOutcomes.toString()},${reportWavelength.toString()},${wavelengthCounts.toString()});</script></body></html>`;
 
 }
 

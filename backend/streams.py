@@ -182,6 +182,9 @@ def _header(file: BinaryIO, limit: int):
         canonical = json.dumps(header['profile'],ensure_ascii=False,allow_nan=False,sort_keys=True,separators=(',',':'))
         if hashlib.sha256(canonical.encode('utf-8')).hexdigest() != expected.lower():
             raise StreamError('Embedded profile does not match its settings SHA-256')
+    if 'wavelength' in header:
+        from .wavelength import validate_definition
+        validate_definition(header['wavelength'])
     return header, length + 12
 
 def _check_identities(snapshots):
@@ -390,7 +393,7 @@ class _Snapshot:
                 analog=None
                 count += 1
                 yield prefix, ds
-            elif tag == b'TRAK':
+            elif tag in (b'TRAK', b'WLEN'):
                 _json(payload)  # sampled preview only; never retained by histogram scans
             elif tag == b'DONE':
                 if analog is not None: raise StreamError('Unpaired analog pulse at completion')

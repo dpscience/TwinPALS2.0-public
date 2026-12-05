@@ -137,7 +137,8 @@ def test_factory_charge_backfill_preserves_user_entries(tmp_path):
     before = db.revision
     db = MaterialDatabase(path, SEED)
     rows = {e['id']:e for e in db.entries()}
-    assert len(rows)==3
+    introduced = {key for release in raw['factory_updates'] for key in release['introduced_ids']}
+    assert set(rows) == {e['id'] for e in old[:3]} | introduced
     assert rows[edited['id']]['properties'][FIELD]==tubes[1]['properties'][FIELD]
     assert rows[kept['id']]==kept
     assert rows[old[0]['id']]['properties'][FIELD]==tubes[0]['properties'][FIELD]

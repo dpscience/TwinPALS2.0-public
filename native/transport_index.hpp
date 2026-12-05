@@ -158,7 +158,7 @@ public:
                 if(std::memcmp(prefix,"APLS",4)==0)analogFrame();
                 else if(std::memcmp(prefix,"PROV",4)==0)provenanceFrame();
                 else if(std::memcmp(prefix,"EVNT",4)==0)eventFrame();
-                else if(std::memcmp(prefix,"TRAK",4)==0)object(payload.data(),payload.size());
+                else if(std::memcmp(prefix,"TRAK",4)==0 || std::memcmp(prefix,"WLEN",4)==0)object(payload.data(),payload.size());
                 else if(std::memcmp(prefix,"DONE",4)==0){
                     require(!hasAnalog&&!hasProvenance&&row==total,"Unpaired records at transport completion");
                     const auto done=object(payload.data(),payload.size());require(done.at("status")=="completed"&&done.at("events").is_number_integer()&&done.at("events")==row,"Invalid transport completion count/status");

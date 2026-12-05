@@ -1,6 +1,6 @@
 # TwinPALS 2.0
 
-Copyright © 2026 Danny Petschke. Contact **twinpals@proton.me**. Project version **2.0.0**, pre-release. Notices reviewed 24 November 2026.
+Copyright © 2026 Danny Petschke. Contact **twinpals@proton.me**. Notices reviewed 5 December 2026.
 
 ## Scientific basis
 

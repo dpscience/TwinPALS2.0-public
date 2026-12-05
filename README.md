@@ -4,7 +4,7 @@ TwinPALS is a **digital twin of a positron annihilation lifetime spectrometer**.
 
 [**Explore the TwinPALS website**](https://dpscience.github.io/TwinPALS2.0-public/) to follow the animated detector signal, browse the component catalogue and see how TwinPALS MCP runs a shielding study from a single prompt.
 
-**Cite this software.** Danny Petschke, *TwinPALS 2.0*, version 2.0.4. When publishing results, please also cite Dominik Boras’s 2024 doctoral dissertation on the PALS digital twin. [Software citation (CITATION.cff)](CITATION.cff) · [Boras dissertation (DOI)](https://doi.org/10.25972/OPUS-37663)
+**Cite this software.** Danny Petschke, *TwinPALS 2.0*, version 2.0.5. When publishing results, please also cite Dominik Boras’s 2024 doctoral dissertation on the PALS digital twin. [Software citation (CITATION.cff)](CITATION.cff) · [Boras dissertation (DOI)](https://doi.org/10.25972/OPUS-37663)
 
 TwinPALS is organized into **three modules**, each modelling one stage of a measurement.
 
@@ -148,13 +148,13 @@ Choose **Open study observer** from the Windows tray to inspect the runs submitt
 Build a setup by selecting the parts you would choose at the bench. Each selection brings its stored properties into the model. For example, **BC-418** supplies a light yield of **10,200 photons/MeV** and a **1.4 ns** scintillation decay. A **Hamamatsu R329-02** supplies its photocathode response, gain curve and timing, including **1.1 ns FWHM** transit-time spread. A **PSI DRS4 V5** preset at **5.12 GS/s** selects a 1,024-sample record and a ±500 mV input range.
 
 <!-- factory-catalogue:start -->
-The factory catalogue contains **396 entries** across eight families.
+The factory catalogue contains **425 entries** across eight families.
 
 | Family | Entries | What you select |
 | --- | ---: | --- |
-| [Scintillators](docs/COMPONENTS.md#scintillators) | 15 | Light yield, emission spectrum and decay components |
-| [Optical coupling](docs/COMPONENTS.md#optical-coupling) | 2 | Optical properties between crystal and PMT window |
-| [Photomultiplier tubes](docs/COMPONENTS.md#photomultiplier-tubes) | 16 | Photocathode response, gain and timing |
+| [Scintillators](docs/COMPONENTS.md#scintillators) | 17 | Light yield, emission ranges and decay components |
+| [Optical coupling](docs/COMPONENTS.md#optical-coupling) | 29 | Refractive index and absorption between crystal and PMT window |
+| [Photomultiplier tubes](docs/COMPONENTS.md#photomultiplier-tubes) | 16 | Window, photocathode model, QE and film ranges, and timing |
 | [Digitizer presets](docs/COMPONENTS.md#digitizer-presets) | 41 | Sampling, ADC range and electronic response |
 | [Reflector wrappings](docs/COMPONENTS.md#reflector-wrappings) | 2 | Surface finish and reflection model |
 | [Sample materials](docs/COMPONENTS.md#sample-materials) | 309 | Sample composition, density and available lifetime references |
@@ -162,7 +162,7 @@ The factory catalogue contains **396 entries** across eight families.
 | [Shielding materials](docs/COMPONENTS.md#shielding-materials) | 5 | Composition and density for gamma transport |
 <!-- factory-catalogue:end -->
 
-The **[complete component catalogue](docs/COMPONENTS.md)** lists every factory entry with comparable properties and units. Open **Database** in TwinPALS Desktop to inspect curves, reference conditions and model assumptions, edit a record, or import and export your own catalogue. Lifetime references are available for a subset of samples and for all six encapsulation foils.
+The **[complete component catalogue](docs/COMPONENTS.md)** lists every factory entry. Compare scintillators including BC-422 and NE-111A, PMT window optics, external QE and photocathode film ranges. Coupling options include air, EJ-550 grease and 27 WACKER AK silicone oils. Open **Database** in TwinPALS Desktop to inspect curves, reference conditions and model assumptions, edit a record, or import and export your own catalogue. Lifetime references are available for a subset of samples and for all six encapsulation foils.
 
 [![Hamamatsu R329-02 record showing window and photocathode geometry](docs/screenshots/photomultiplier-catalogue.png)](docs/screenshots/photomultiplier-catalogue.png)
 

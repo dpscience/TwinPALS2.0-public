@@ -194,7 +194,7 @@ def main():
                  "All listed owned test ports were rechecked closed. Existing user sessions were left intact. "
                  "Use release/Start-TwinPALS.cmd after closing any old application console. "
                  "Exact checks, executable/frontend hashes and limitations are in RELEASE_VERIFICATION.json. "
-                 "CeBr3 uses a documented 1 km transparency assumption; experimental absorption remains unvalidated.\n")
+                 "The factory catalogue records optical data sources and model assumptions for each material.\n")
         handover_documents = {plan_relative: plan}
         handover_documents["docs/IMPLEMENTATION_STATUS.md"] = (ROOT / "docs/IMPLEMENTATION_STATUS.md").read_text(encoding="utf-8-sig")
         if plan_relative != "docs/PLAN.md":

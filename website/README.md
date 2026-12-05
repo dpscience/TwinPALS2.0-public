@@ -13,3 +13,5 @@ npm run preview -- --port 4327
 ```
 
 Open the [local preview](http://127.0.0.1:4327/TwinPALS2.0-public/). Astro reads the catalogue from [the component guide](../docs/COMPONENTS.md), uses the [Desktop screenshots](../docs/screenshots/) and serves fonts and images with the site. The production output is `website/dist/`.
+
+The optical comparisons read the [factory seed](../seed/README.md) at build time. The standalone [photocathode coverage view](http://127.0.0.1:4327/TwinPALS2.0-public/#photocathode-coverage) sits above the record search. Its upper legend identifies emission, external QE and internal transmission through the selected tube’s window. The checkbox toggles the glass curve. The wavelength inspector reports transmission within the glass absorption table. The lower legend links the tube’s film sources and shows the fraction of emitted light in each source range.

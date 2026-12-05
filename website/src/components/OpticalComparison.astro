@@ -1,0 +1,76 @@
+---
+import { base } from '../site';
+import { windowsNs } from '../data/optical-comparison';
+import './optical-comparison.css';
+const tabs = [['match','Spectral match'],['light','Scintillator light'],['timing','PMT timing']];
+---
+<div id="comparison-anchor" aria-hidden="true"></div>
+<section class="optical-comparison" id="optical-comparison" data-source={base+'catalogue-optics.json'} aria-labelledby="optical-title" hidden>
+  <h3 id="optical-title">Compare scintillators and photomultipliers</h3>
+  <div class="oc-tabs" role="tablist" aria-label="Optical comparison">
+    {tabs.map(([id,label],i) => <button type="button" role="tab" id={'oc-tab-'+id}
+      aria-controls={'oc-'+id} aria-selected={i===0?'true':'false'} tabindex={i===0?0:-1}>{label}</button>)}
+  </div>
+
+  <div role="tabpanel" id="oc-match" aria-labelledby="oc-tab-match">
+    <h4>Which PMTs respond to the light a scintillator emits?</h4>
+    <p class="oc-sub">External quantum efficiency averaged over each emission spectrum. Select a cell to compare the two curves.</p>
+    <div class="oc-tools">
+      <label><input type="checkbox" data-all-crystals /> All scintillators</label>
+      <div class="oc-pager">
+        <button type="button" data-prev aria-label="Previous photomultipliers">←</button>
+        <span data-page-label aria-live="polite"></span>
+        <button type="button" data-next aria-label="Next photomultipliers">→</button>
+      </div>
+    </div>
+    <div class="oc-scroll" tabindex="0" aria-label="Spectral comparison table">
+      <table class="oc-matrix" aria-label="Emission-weighted external quantum efficiency"><thead></thead><tbody></tbody></table>
+    </div>
+    <p class="oc-key"><span class="oc-scale"></span> Higher QE <span>— Partial wavelength coverage</span></p>
+    <div class="oc-detail">
+      <h5 data-pair-title></h5>
+      <p class="oc-sub" data-pair-value></p>
+      <div class="oc-plot-scroll">
+        <svg class="oc-curves" viewBox="0 0 800 180" role="img" aria-label="Scintillator emission and PMT quantum efficiency versus wavelength"></svg>
+      </div>
+      <div class="oc-curve-key"><span>Emission (% of peak)</span><span>External QE (%)</span></div>
+      <p class="oc-note" data-model-note hidden></p>
+      <div class="oc-actions" data-pair-links></div>
+      <details class="oc-refs"><summary>Curve sources</summary><div data-sources></div></details>
+    </div>
+  </div>
+
+  <div role="tabpanel" id="oc-light" aria-labelledby="oc-tab-light" hidden>
+    <h4>How much light appears in the first nanoseconds?</h4>
+    <p class="oc-sub">Expected photons per MeV deposited at time zero, before optical transport. Select a scintillator to inspect its emission components.</p>
+    <div class="oc-tools">
+      <div class="oc-periods" role="group" aria-label="Emission time window">
+        {windowsNs.map(t => <button type="button" data-period={t} aria-pressed={t===1?'true':'false'}>{t} ns</button>)}
+      </div>
+    </div>
+    <div class="oc-light-head"><span>Scintillator</span><span data-early-heading></span><span>Total photons/MeV</span></div>
+    <div class="oc-light-rows" data-light-rows></div>
+    <p class="oc-key">Each column uses its own linear scale. Dark green marks the light emitted within the selected time window.</p>
+    <div class="oc-detail"><h5 data-light-title></h5><div data-light-breakdown></div><div class="oc-actions" data-light-links></div></div>
+  </div>
+
+  <div role="tabpanel" id="oc-timing" aria-labelledby="oc-tab-timing" hidden>
+    <h4>PMT rise time and transit-time spread</h4>
+    <p class="oc-sub">Single-photoelectron timing at each tube’s reference voltage. Select a circle to inspect the models at that position.</p>
+    <div class="oc-plot-scroll" tabindex="0" aria-label="Timing plot">
+      <svg class="oc-timing-plot" viewBox="0 0 910 335" role="group" aria-label="Anode rise time and single-photoelectron transit-time spread"></svg>
+    </div>
+    <div class="oc-detail">
+      <label class="oc-picker">Photomultiplier <select data-tube></select></label>
+      <dl class="oc-facts" data-tube-facts></dl>
+      <div class="oc-actions" data-tube-links></div>
+    </div>
+  </div>
+</section>
+<script>
+  import { initComparison } from './optical-comparison';
+  import { loadOptics } from './load-optics';
+  const root = document.getElementById('optical-comparison')!;
+  loadOptics(document.getElementById('comparison-anchor')!, root.dataset.source!,
+    data => initComparison(root, data)).catch(error => console.error('Could not load the optical comparison.', error));
+</script>
