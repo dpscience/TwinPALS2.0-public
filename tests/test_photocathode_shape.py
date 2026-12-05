@@ -243,18 +243,36 @@ def test_opt_in_transport_and_replay(tmp_path,gap):
         for path in paths:
             with _open_shared_read(path) as stream:
                 snap=_Snapshot(path,stream)
+                accepted = np.zeros((2, 4, 2), dtype=np.int64)
                 assert snap.header['analog_response'][0]['order']==pytest.approx(2.37)
                 for prefix,ds in snap.events():
                     for ch in (0,1):
                         film_counts[ch]+=ds[ch][13]
                         a=snap.analog[ch]
                         if not len(a):continue
+                        origins = a[:,4].astype(int)
+                        mask = np.bitwise_or.reduce(origins)
+                        accepted[ch,mask] += np.bincount(origins,minlength=3)[1:3]
                         if not counts[ch]:
                             response=snap.header['analog_response'][ch]
                             t=np.linspace(a[:,1].min(),a[:,1].max()+pmt.tail_span(response['order'],response['tau_ns']),8000)
                             peak=np.abs(pmt.evaluate(a[:,1],response,t,event=prefix[0])).max()
                             assert peak==pytest.approx(max(-ds[ch][11],ds[ch][12]),rel=1e-3)
                         counts[ch]+=len(a)
+                spectrum = manager.analysis.buffers[snap.header['role']].wavelength
+                assert spectrum['events'] == 300
+                recorded = np.zeros_like(accepted)
+                incident = np.zeros((2, 2, 401), dtype=np.int64)
+                detected = np.zeros_like(incident)
+                for ch, stage, region, mechanism, points in spectrum['series']:
+                    bins, photons = np.asarray(points).T
+                    if stage == 0:
+                        incident[ch,mechanism-1,bins] += photons
+                    elif stage in (1, 2, 3):
+                        detected[ch,mechanism-1,bins] += photons
+                        recorded[ch,stage,mechanism-1] += photons.sum()
+                np.testing.assert_array_equal(recorded, accepted)
+                assert np.all(detected <= incident)
         assert min(counts)>0
         assert film_counts[0]>0 and film_counts[1]==0
 
@@ -340,9 +358,14 @@ def test_optics_update_field_ownership_review_and_repeated_starts(tmp_path):
     from types import SimpleNamespace
     from backend.mcp_server.tools import invoke
     store=SimpleNamespace(entries=db.entries(),database=db)
-    service=SimpleNamespace(engine=SimpleNamespace(control=SimpleNamespace(store=store)))
+    service=SimpleNamespace(engine=SimpleNamespace(control=SimpleNamespace(store=store),q=SimpleNamespace(root=tmp_path)))
     via_mcp=invoke(service,'catalogue_factory_optics',{'id':draft['id']})
-    assert via_mcp['entry']['properties']['cathode_reflections'] is False
+    if 'response_id' in via_mcp:
+        enabled=invoke(service,'result_read',{'response_id':via_mcp['response_id'],
+                                             'pointer':'/entry/properties/cathode_reflections'})
+    else:
+        enabled=via_mcp['entry']['properties']['cathode_reflections']
+    assert enabled is False
     review=db.factory_optics(draft['id'],draft)
     assert review['available'] and review['entry']['name']=='Unsaved edit'
     assert review['entry']['properties']['cathode_reflections'] is False

@@ -12,6 +12,74 @@ from backend.streams import _header, _open_shared_read
 from test_streams_v1 import event, record, frame, write, fixture_header
 
 
+def test_growing_stream_publishes_only_complete_wavelength_checkpoints(tmp_path):
+    import time
+    header = fixture_header()
+    header['wavelength'] = dict(version=1, bin_nm=5, overflow_bin=400,
+                                emission=[[1.0] + [0.0]*400]*2)
+    path = write(tmp_path/'live.tpstream.part', [event(0)], header=header, done=False)
+    first = dict(events=1, series=[[0, 0, 0, 1, [[75, 12]]]])
+    second = dict(events=2, series=[[0, 0, 0, 1, [[75, 24]]]])
+    with path.open('ab') as stream:
+        stream.write(frame(b'WLEN', json.dumps(first).encode()))
+        stream.write(record(event(1)))
+        last_frame = frame(b'WLEN', json.dumps(second).encode())
+        stream.write(last_frame[:-1])
+    store = AnalysisStore()
+    try:
+        store.open_files([path])
+        buffer = store.buffers[header['role']]
+        deadline = time.monotonic()+5
+        while buffer.count < 2 and time.monotonic() < deadline:
+            time.sleep(.02)
+        assert buffer.count == 2 and buffer.wavelength == first
+        with path.open('ab') as stream:
+            stream.write(last_frame[-1:])
+            stream.write(frame(b'DONE', b'{"events":2,"status":"cancelled"}'))
+        for thread in store.threads:
+            thread.join(5)
+        assert buffer.verified and buffer.status == 'cancelled'
+        assert buffer.wavelength == second
+    finally:
+        store.close()
+
+
+def test_wavelength_checkpoints_replace_previous_counts_on_both_readers(tmp_path):
+    header = fixture_header()
+    header['wavelength'] = dict(version=1, bin_nm=5, overflow_bin=400,
+                                emission=[[1.0] + [0.0]*400]*2)
+    path = write(tmp_path/'spectral.tpstream', [], header=header, done=False)
+    with path.open('ab') as stream:
+        for i in range(3):
+            stream.write(record(event(i)))
+            snapshot = dict(events=i+1, series=[[0, 0, 0, 1, [[75, 12*(i+1)]]],
+                                                 [0, 1, 0, 1, [[75, 10*(i+1)]]]])
+            stream.write(frame(b'WLEN', json.dumps(snapshot).encode()))
+        stream.write(frame(b'DONE', b'{"events":3,"status":"completed"}'))
+    for fast in [False, True]:
+        if fast and not m1_import.binding():
+            continue
+        store = AnalysisStore()
+        try:
+            if fast:
+                store.register(header, path)
+                buffer = store.buffers[header['role']]
+                buffer.total_bytes = path.stat().st_size
+                with path.open('rb') as f:
+                    _, buffer.loaded_bytes = _header(f, buffer.total_bytes)
+                assert m1_import.import_completed(store, buffer, 2)
+            else:
+                store.open_files([path])
+                for thread in store.threads:
+                    thread.join()
+                assert store.buffers[header['role']].verified
+            bank = store.wavelength_bank('')
+            assert bank['wavelength'][header['role']]['snapshot'] == snapshot
+            assert store.wavelength_bank(bank['wavelength_version'])['wavelength'] is None
+        finally:
+            store.close()
+
+
 @pytest.mark.parametrize('role,mask', [('na22_annihilation', 6), ('co60_1332', 3)])
 def test_native_import_preserves_pulses_and_trajectories_across_windows(tmp_path, monkeypatch, role, mask):
     if not m1_import.binding():

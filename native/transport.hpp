@@ -19,8 +19,9 @@ struct HistoryNode {
     double time=0,energyBefore=0,energyAfter=0;
     G4ThreeVector position,directionBefore,directionAfter;
 };
-struct LightOrigin { uint8_t mechanism=0,component=0; uint32_t history=0; G4ThreeVector birth; };
-struct TrackRecord { int primary=-1; LightOrigin light; };
+#include "wavelength.hpp"
+struct LightOrigin { uint8_t mechanism=0,component=0; wavelength::Region region=wavelength::Other; uint32_t history=0; G4ThreeVector birth; };
+struct TrackRecord { int primary=-1; uint8_t seenCathodes=0; LightOrigin light; };
 struct DetectorSummary {
     double energy = 0, arrivalSum = 0, trackLengthSum = 0;
     uint64_t detected = 0, reflections = 0, cathodeReflections = 0;
@@ -56,6 +57,7 @@ struct PrimaryState {
     double gammaEnergy = 0, emissionTime = 0;
     G4ThreeVector direction;
     std::array<DetectorSummary, 2> detectors;
+    wavelength::Observations spectra;
 };
 struct PreviewTrack {
     std::string particle,detector;
@@ -189,6 +191,16 @@ public:
                 origin.history=birth;
                 if(!birth)throw std::runtime_error("Missing light-production ancestry: event "+std::to_string(state.id)+", track "+std::to_string(id)+", parent "+std::to_string(parent)+", step "+std::to_string(track->GetCurrentStepNumber())+", process "+std::string(process)+", parent optical "+std::to_string(state.trackRecords[parent].light.mechanism!=0)+", parent history "+std::to_string(state.historyHeads.count(parent)));
                 const int createdIn=track->GetVolume()==geometry.detectors[0]?0:track->GetVolume()==geometry.detectors[1]?1:-1;
+                if (createdIn >= 0) {
+                    origin.region = createdIn == 0 ? wavelength::CrystalA : wavelength::CrystalB;
+                    if (origin.mechanism == 2)
+                        state.primaries[primary].spectra[createdIn].push_back(wavelength::key(
+                            track->GetKineticEnergy(), wavelength::Produced, origin.region, 2));
+                } else if (track->GetVolume() == geometry.windows[0] || track->GetVolume() == geometry.windows[1]) {
+                    origin.region = wavelength::Window;
+                } else if (track->GetVolume()->GetName() == "CouplingA" || track->GetVolume()->GetName() == "CouplingB") {
+                    origin.region = wavelength::Coupling;
+                }
                 if(createdIn>=0)state.primaries[primary].detectors[createdIn].productionMask|=origin.mechanism;
             }
             record.light=origin;
@@ -215,8 +227,17 @@ public:
 class Stepping final : public G4UserSteppingAction {
     const Geometry& geometry; std::shared_ptr<EventState> owner; EventState& state; G4OpBoundaryProcess* boundary = nullptr;
     std::map<std::string,uint32_t> componentIds;
+    std::array<bool,2> hasFilm{};
+    bool activeFace(int d, const G4VPhysicalVolume* pre, const G4StepPoint* point) const {
+        if (!hasFilm[d] || pre == geometry.windows[d]) return true;
+        const auto local=point->GetTouchableHandle()->GetHistory()->GetTopTransform().TransformPoint(point->GetPosition());
+        return geometry.sensors[d]->GetLogicalVolume()->GetSolid()->SurfaceNormal(local).z() < -.999;
+    }
 public:
-    Stepping(const Configuration& c,const Geometry& g, std::shared_ptr<EventState> event) : geometry(g), owner(std::move(event)), state(*owner) {for(const auto& x:lightComponents(c))componentIds[x.at("volume").get<std::string>()]=x.at("id").get<uint32_t>();}
+    Stepping(const Configuration& c,const Geometry& g, std::shared_ptr<EventState> event) : geometry(g), owner(std::move(event)), state(*owner) {
+        for(const auto& x:lightComponents(c))componentIds[x.at("volume").get<std::string>()]=x.at("id").get<uint32_t>();
+        for(int d=0; d<2; ++d)hasFilm[d]=c.detectors[d].sensor.contains("film");
+    }
     void UserSteppingAction(const G4Step* step) override try {
         const auto* track = step->GetTrack(); const int primary = state.activePrimary; auto& response = state.primaries[primary].detectors;
         auto* pre = step->GetPreStepPoint()->GetPhysicalVolume(); auto* post = step->GetPostStepPoint()->GetPhysicalVolume();
@@ -274,6 +295,16 @@ public:
             }
             if (!boundary) { auto* processes = G4OpticalPhoton::Definition()->GetProcessManager()->GetProcessList(); for (std::size_t i = 0; i < processes->size(); ++i) if (auto* p = dynamic_cast<G4OpBoundaryProcess*>((*processes)[i])) { boundary = p; break; } require(boundary != nullptr, "Missing optical boundary process"); }
             const auto status = boundary->GetStatus();
+            const int cathode = post == geometry.sensors[0] ? 0 : post == geometry.sensors[1] ? 1 : -1;
+            if (cathode >= 0 && pre != post && status != StepTooSmall) {
+                auto& record = state.trackRecords[track->GetTrackID()];
+                if (!(record.seenCathodes & (1u << cathode)) && activeFace(cathode,pre,step->GetPostStepPoint())) {
+                    record.seenCathodes |= 1u << cathode;
+                    state.primaries[primary].spectra[cathode].push_back(wavelength::key(
+                        step->GetPreStepPoint()->GetKineticEnergy(), wavelength::Incident,
+                        record.light.region, record.light.mechanism));
+                }
+            }
             if (reflectionStatus(status)) for (int d = 0; d < 2; ++d) {
                 if (pre == geometry.detectors[d] || pre == geometry.windows[d]) ++response[d].reflections;
                 if (post == geometry.sensors[d]) ++response[d].cathodeReflections;
@@ -288,6 +319,8 @@ public:
                     const auto local=step->GetPostStepPoint()->GetTouchableHandle()->GetHistory()->GetTopTransform().TransformPoint(step->GetPostStepPoint()->GetPosition());
                     response[d].detect(step->GetPostStepPoint()->GetGlobalTime() / ns, track->GetTrackLength() / mm,local);
                     const auto& origin=state.trackRecords[track->GetTrackID()].light;response[d].origins.push_back({origin.mechanism,origin.component});response[d].originMask|=origin.mechanism;
+                    state.primaries[primary].spectra[d].push_back(wavelength::key(
+                        step->GetPreStepPoint()->GetKineticEnergy(), wavelength::Accepted, origin.region, origin.mechanism));
                     response[d].history.push_back(origin.history);
                     if(state.sampleTrajectory && origin.mechanism==2 && response[d].cherenkovBirths.size()<64)response[d].cherenkovBirths.push_back({{"component",origin.component},{"position_mm",vectorJson(origin.birth,mm)}});
                     if(state.auditLight) ++state.acceptedOrigins[d][state.opticalOrigins.at(track->GetTrackID())];
@@ -419,6 +452,7 @@ static std::string base64(const std::string& input) {
 class OrderedWriter {
     struct Output { uint64_t rows=0; std::string role, batch, analog; std::array<std::string,2> hits; std::ofstream file; std::map<std::string,std::chrono::steady_clock::time_point> previewTimes; std::map<std::string,int> savedPreviews; std::array<double,2> maxima{}, eligibleMaxima{}; std::array<uint64_t,2> interactions{}, responses{}, eligibleResponses{}; std::array<std::array<uint64_t,4>,2> pulseOrigins{}; };
     struct Record {
+        std::vector<wavelength::Observations> spectra;
         std::vector<std::string> events,pulses,provenance;
         std::vector<std::array<uint32_t,3>> checksums;
         std::vector<std::array<std::string,2>> hits;
@@ -429,6 +463,7 @@ class OrderedWriter {
         std::size_t bytes() const {
             std::size_t n=0;for(const auto& e:events)n+=e.size();for(const auto& p:pulses)n+=p.size();for(const auto& p:provenance)n+=p.size();
             for(const auto& a:hits)for(const auto& h:a)n+=h.size();
+            for(const auto& pair:spectra)for(const auto& v:pair)n+=v.capacity()*sizeof(uint16_t);
             for(const auto& t:tracks)n+=sizeof(PreviewTrack)+t.second.points.capacity()*sizeof(G4ThreeVector);
             for(const auto& p:previews){for(int d=0;d<2;++d)n+=8*(p.preview[d].capacity()+p.arrivals[d].capacity())+2*p.origins[d].capacity();n+=p.births.size()*64;}
             return n;
@@ -436,6 +471,17 @@ class OrderedWriter {
     };
     const Configuration& c; const fs::path cancellationFile;
     std::vector<Output> outputs;
+    std::vector<wavelength::Bank> spectralBanks;
+    std::vector<uint64_t> spectralRows;
+    std::chrono::steady_clock::time_point lastSpectra = std::chrono::steady_clock::now();
+    void snapshotSpectra() {
+        for (size_t i=0; i<outputs.size(); ++i) {
+            auto& out=outputs[i];
+            if (out.rows == spectralRows[i]) continue;
+            frame(out.file,"WLEN",spectralBanks[i].snapshot(out.rows).dump());
+            spectralRows[i]=out.rows;
+        }
+    }
     mutable std::mutex mutex; std::condition_variable ready; std::map<int, Record> pending; std::map<int, int> workerCounts;
     std::size_t pendingBytes = 0, peakBytes = 0, peakEvents = 0; int completed = 0;
     std::atomic<bool> cancelled{false};
@@ -478,6 +524,8 @@ public:
             auto header = stream.at("header"); header["native"] = {{"worker_version", kWorkerVersion}, {"geant4_version", kEngineVersion}, {"seed", c.seed}, {"threads", c.threads}, {"rng_policy", kRngPolicy}, {"cathode_reflections_definition", "Reflections at the active photocathode including incidence from glass or vacuum, all tracked photons of selected ancestry"}, {"reflections_definition", "Optical boundary reflections from crystal and entrance window, all tracked photons of selected ancestry"}};
             header["version"] = 7;header["provenance_layout"]="shared-transport-tree-v1";
             header["light_components"]=lightComponents(c);
+            header["wavelength"]={{"version",1},{"bin_nm",wavelength::width},{"overflow_bin",wavelength::overflow},
+                {"emission",{wavelength::emission(c.detectors[0]),wavelength::emission(c.detectors[1])}}};
             header["physics"] = c.document.at("physics");
             if(!header.contains("analog_response"))header["analog_response"]=c.document.at("analog_response");
             header["photoelectron_layout"]="float64[PE,4]:arrival_ns,onset_ns,local_x_mm,local_y_mm;uint8[PE,2]:mechanism,component;mechanism:1=scintillation,2=cherenkov";
@@ -486,6 +534,8 @@ public:
             out.file.write(prefix.data(), static_cast<std::streamsize>(prefix.size())); out.file.write(encoded.data(), static_cast<std::streamsize>(encoded.size())); out.file.flush(); require(out.file.good(), "Cannot persist stream header");
             if (liveAnalysis) emitProtocol({{"type","analysis_header"},{"role",out.role},{"header",header}});
             outputs.push_back(std::move(out));
+            spectralBanks.emplace_back();
+            spectralRows.push_back(std::numeric_limits<uint64_t>::max());
         }
     }
     void submit(EventState& state) {
@@ -510,6 +560,13 @@ public:
             record.events.push_back(std::move(event.event));record.pulses.push_back(std::move(event.pulse));
             record.hits.push_back(std::move(event.hits));record.provenance.push_back(std::move(event.provenance));
             record.previews.push_back(std::move(event));
+            auto& spectra=record.spectra.emplace_back();
+            if (bi || c.sourceRole=="co60") spectra=std::move(state.primaries[i].spectra);
+            else for (auto& primary:state.primaries) for (int d=0; d<2; ++d) {
+                auto& v=primary.spectra[d];
+                if (spectra[d].empty()) spectra[d]=std::move(v);
+                else spectra[d].insert(spectra[d].end(),v.begin(),v.end());
+            }
         }
         if(timing)encodingNs+=nanoseconds(begin);
         const auto waitBegin=std::chrono::steady_clock::now();
@@ -523,6 +580,10 @@ public:
             for (std::size_t i=0;i<r.destinations.size();++i) {
                 auto& output=outputs[r.destinations[i]];const uint64_t row=output.rows++;const auto& checksum=r.checksums[i];
                 frame(output.file,"APLS",r.pulses[i],checksum[0]);frame(output.file,"PROV",r.provenance[i],checksum[1]);frame(output.file, "EVNT",r.events[i],checksum[2]);
+                for (int d=0; d<2; ++d) {
+                    const auto flags=static_cast<uint8_t>(r.events[i][detectorOffset(d)]);
+                    spectralBanks[r.destinations[i]].add(d,(flags>>4)&3,r.spectra[i][d]);
+                }
                 for(int d=0;d<2;++d){uint32_t flags;std::memcpy(&flags,r.events[i].data()+detectorOffset(d),4);output.interactions[d]+=interacts(r.events[i],d);output.responses[d]+=responds(r.events[i],d);output.eligibleResponses[d]+=((flags&5)==5);++output.pulseOrigins[d][(flags>>4)&3];}
                 if(liveAnalysis) {output.batch+=r.events[i];output.analog+=r.pulses[i];for(int d=0;d<2;++d)output.hits[d]+=r.hits[i][d];}
                 for(int d=0;d<2;++d){double low,high;std::memcpy(&low,r.events[i].data()+detectorOffset(d)+80,8);std::memcpy(&high,r.events[i].data()+detectorOffset(d)+88,8);output.maxima[d]=std::max(output.maxima[d],std::max(-low,high));uint32_t flags;std::memcpy(&flags,r.events[i].data()+detectorOffset(d),4);if(flags&4)output.eligibleMaxima[d]=std::max(output.eligibleMaxima[d],std::max(-low,high));}
@@ -553,6 +614,9 @@ public:
             ++completed;
             const auto now = std::chrono::steady_clock::now();
             if (completed % 2048 == 0 || completed == c.events || now - lastProgress > std::chrono::milliseconds(150) || (liveAnalysis&&outputs[0].analog.size()>4*1024*1024)) {
+                if (completed==c.events || now-lastSpectra>=std::chrono::seconds(2)) {
+                    snapshotSpectra(); lastSpectra=now;
+                }
                 flushBatch();
                 // Progress shares the ordered display queue. A synchronous
                 // console write here would wait behind a large preview and
@@ -572,6 +636,7 @@ public:
         require(previews.succeeded(),"Preview publication failed");
         std::lock_guard<std::mutex> lock(mutex); require(pending.empty(), "Unwritten events in reorder queue"); require(cancelled || completed == c.events, "Incomplete simulation output");
         const std::string status = cancelled ? "cancelled" : "completed";
+        snapshotSpectra();
         flushBatch();
         for (auto& output : outputs) {
             json done={{"status",status},{"events",output.rows},{"observed_maximum_mV",output.maxima},{"eligible_maximum_mV",output.eligibleMaxima},

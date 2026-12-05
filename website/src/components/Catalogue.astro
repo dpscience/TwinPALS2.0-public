@@ -1,6 +1,8 @@
 ---
 import { Image } from 'astro:assets';
 import libraryImage from '../assets/component-library.png';
+import OpticalComparison from './OpticalComparison.astro';
+import PhotocathodeCoverage from './PhotocathodeCoverage.astro';
 import {families, total} from '../data/catalogue';
 import {guide} from '../site';
 const catalogueUrl = guide + 'docs/COMPONENTS.md';
@@ -30,6 +32,8 @@ const asJson = JSON.stringify({ families, featuredComponents }).replaceAll('<', 
         loading="lazy" />
     </div>
 
+    <OpticalComparison />
+    <PhotocathodeCoverage />
     <div class="explorer">
       <div class="explorer-intro">
         <div>
@@ -105,7 +109,7 @@ const asJson = JSON.stringify({ families, featuredComponents }).replaceAll('<', 
   const picker = section.querySelector<HTMLSelectElement>('[data-family]')!;
   const matches = section.querySelector<HTMLElement>('[data-results]')!;
   const previous = section.querySelector<HTMLButtonElement>('[data-previous]')!;
-  const next = section.querySelector<HTMLButtonElement>('[data-next]')!;
+  const next = section.querySelector<HTMLButtonElement>('[data-paging] [data-next]')!;
   const detail = section.querySelector<HTMLElement>('[data-detail]')!;
   const guide = section.querySelector<HTMLAnchorElement>('[data-detail-link]')!;
   const guideUrl = guide.href.split('#')[0];
@@ -189,6 +193,19 @@ const asJson = JSON.stringify({ families, featuredComponents }).replaceAll('<', 
   }
 
   search.addEventListener('input', filter);
+  section.addEventListener('click', event => {
+    const link = (event.target as Element).closest<HTMLElement>('[data-open-catalogue-record]');
+    if (!link) return;
+    const entry = entries.find(item => item.values[0] === link.dataset.openCatalogueRecord);
+    if (!entry) return;
+    picker.value = String(entry.familyIndex);
+    search.value = entry.values[0];
+    filter();
+    selected = entry;
+    page = Math.floor(filtered.indexOf(entry) / pageSize);
+    renderPage();
+    matches.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+  });
   picker.addEventListener('change', filter);
   previous.addEventListener('click', () => { page -= 1; renderPage(); });
   next.addEventListener('click', () => { page += 1; renderPage(); });

@@ -12,54 +12,87 @@ Choose a record in the TwinPALS **Database** tab to inspect the properties behin
 
 **Reading the values.** Scintillator decay constants refer to light emission. Sample and foil lifetimes refer to positron annihilation. PMT transit-time spread is reported in the convention of each record (FWHM or σ). The optical tables include measured curves, nominal constants and documented model assumptions. The provenance in the application identifies which applies.
 
+Wavelength intervals give the first and last tabulated wavelengths, rounded to 0.1 nm. A table can include measured points, interpolation and modelled extensions. In the PMT table, external QE applies to the complete tube. The film interval is the overlap of the refractive index *n* and extinction coefficient *k* tables for the assigned photocathode family. A tube can have QE data beyond this interval. In the material tables, the two transport ranges give refractive index first and absorption length second.
+
+For all 16 PMTs, both window tables span the full external QE table. The film tables begin at 150 nm. Four QE tables extend beyond their film data at 680 nm: R11265U-200 to 720.5 nm, R11265U-300 to 700 nm, R2083 to 710.9 nm and R3377 to 750 nm. In those red intervals the simulation uses the external QE alone. The website plots internal transmission through each tube’s catalogue window thickness alongside its external QE.
+
 <!-- factory-catalogue:start -->
 ## Scintillators
 
-| Entry | Light yield (photons/MeV) | Decay constants (ns) | Optical curves |
-| --- | --- | --- | --- |
-| BaF₂ | 11500 | 0.6, 620 | emission fast, emission slow, refractive index, absorption length |
-| BC-418 | 10200 | 1.4 | emission, refractive index |
-| BC-422Q 0.5% | 2900 | 0.7 | emission, refractive index, absorption length |
-| BC-422Q 1% | 1700 | 0.7 | emission, refractive index, absorption length |
-| BC-422Q 2% | 770 | 0.7 | emission, refractive index, absorption length |
-| BC-422Q 3% | 610 | 0.7 | emission, refractive index, absorption length |
-| BC-422Q 5% | 460 | 0.7 | emission, refractive index, absorption length |
-| CeBr₃ | 60000 | 19 | emission, refractive index |
-| EJ-232 | 8400 | 1.6 | emission, refractive index, absorption length |
-| EJ-232Q 0.5% | 2900 | 0.7 | emission, refractive index, absorption length |
-| EJ-232Q 1% | 1700 | 0.7 | emission, refractive index, absorption length |
-| EJ-232Q 2% | 770 | 0.7 | emission, refractive index, absorption length |
-| EJ-232Q 3% | 610 | 0.7 | emission, refractive index, absorption length |
-| EJ-232Q 5% | 460 | 0.7 | emission, refractive index, absorption length |
-| LYSO:Ce | 33200 | 36 | emission, refractive index, absorption length |
+| Entry | Light yield (photons/MeV) | Decay constants (ns) | Emission table (nm) | Refractive index / absorption tables (nm) |
+| --- | --- | --- | --- | --- |
+| BaF₂ | 11500 | 0.6, 620 | fast 166.7–330, slow 223.3–500 | 150–750 / 150–750 |
+| BC-418 | 10200 | 1.4 | 354.8–500 | 150–750 / 150–750 |
+| BC-422 | 8400 | 1.6 | 347.1–458.1 | 150–750 / 150–750 |
+| BC-422Q 0.5% | 2900 | 0.7 | 347.3–457.7 | 150–750 / 150–750 |
+| BC-422Q 1% | 1700 | 0.7 | 347.3–457.7 | 150–750 / 150–750 |
+| BC-422Q 2% | 770 | 0.7 | 347.3–457.7 | 150–750 / 150–750 |
+| BC-422Q 3% | 610 | 0.7 | 347.3–457.7 | 150–750 / 150–750 |
+| BC-422Q 5% | 460 | 0.7 | 347.3–457.7 | 150–750 / 150–750 |
+| CeBr₃ | 60000 | 19 | 320–480 | 150–750 / 150–750 |
+| EJ-232 | 8400 | 1.6 | 340.6–459.4 | 150–750 / 150–750 |
+| EJ-232Q 0.5% | 2900 | 0.7 | 340.6–459.4 | 150–750 / 150–750 |
+| EJ-232Q 1% | 1700 | 0.7 | 340.6–459.4 | 150–750 / 150–750 |
+| EJ-232Q 2% | 770 | 0.7 | 340.6–459.4 | 150–750 / 150–750 |
+| EJ-232Q 3% | 610 | 0.7 | 340.6–459.4 | 150–750 / 150–750 |
+| EJ-232Q 5% | 460 | 0.7 | 340.6–459.4 | 150–750 / 150–750 |
+| LYSO:Ce | 33200 | 36 | 200–631 | 150–750 / 150–750 |
+| NE-111A | 8400 | 1.6 | 150–750 | 150–750 / 150–750 |
 
 ## Optical coupling
 
-| Entry | Density (g/cm³) | Refractive index | Optical curves |
+| Entry | Density (g/cm³) | Nominal refractive index | Refractive index / absorption tables (nm) |
 | --- | --- | --- | --- |
-| Air | 0.00120479 | 1.00027 | refractive index, absorption length |
-| EJ-550 silicone grease | 1.06 | 1.46 | refractive index, absorption length |
+| Air | 0.00120479 | 1.00027 | 150–750 / 150–750 |
+| EJ-550 silicone grease | 1.06 | 1.46 | 150–750 / 150–750 |
+| WACKER AK 0.65 | 0.76 | 1.375 | 150–750 / 150–750 |
+| WACKER AK 10 | 0.93 | 1.399 | 150–750 / 150–750 |
+| WACKER AK 100 | 0.963 | 1.403 | 150–750 / 150–750 |
+| WACKER AK 1000 | 0.97 | 1.404 | 150–750 / 150–750 |
+| WACKER AK 10000 silicone oil | 0.97 | 1.404 | 150–750 / 150–750 |
+| WACKER AK 100000 | 0.97 | 1.4037 | 150–750 / 150–750 |
+| WACKER AK 1000000 | 0.97 | 1.4037 | 150–750 / 150–750 |
+| WACKER AK 12500 | 0.97 | 1.4037 | 150–750 / 150–750 |
+| WACKER AK 150 | 0.965 | 1.403 | 150–750 / 150–750 |
+| WACKER AK 20 | 0.945 | 1.401 | 150–750 / 150–750 |
+| WACKER AK 200 | 0.966 | 1.403 | 150–750 / 150–750 |
+| WACKER AK 2000 | 0.97 | 1.4037 | 150–750 / 150–750 |
+| WACKER AK 20000 | 0.97 | 1.4037 | 150–750 / 150–750 |
+| WACKER AK 200000 | 0.97 | 1.4037 | 150–750 / 150–750 |
+| WACKER AK 250 | 0.967 | 1.403 | 150–750 / 150–750 |
+| WACKER AK 30000 | 0.97 | 1.4037 | 150–750 / 150–750 |
+| WACKER AK 300000 | 0.97 | 1.4037 | 150–750 / 150–750 |
+| WACKER AK 35 | 0.955 | 1.402 | 150–750 / 150–750 |
+| WACKER AK 350 | 0.968 | 1.4035 | 150–750 / 150–750 |
+| WACKER AK 5 | 0.92 | 1.396 | 150–750 / 150–750 |
+| WACKER AK 50 | 0.96 | 1.402 | 150–750 / 150–750 |
+| WACKER AK 500 | 0.969 | 1.4035 | 150–750 / 150–750 |
+| WACKER AK 5000 | 0.97 | 1.4037 | 150–750 / 150–750 |
+| WACKER AK 500000 | 0.97 | 1.4037 | 150–750 / 150–750 |
+| WACKER AK 60000 | 0.97 | 1.4037 | 150–750 / 150–750 |
+| WACKER AK 600000 | 0.97 | 1.4037 | 150–750 / 150–750 |
+| WACKER AK 80000 | 0.97 | 1.4037 | 150–750 / 150–750 |
 
 ## Photomultiplier tubes
 
-| Entry | Rise (ns) | Transit (ns) | Transit-time spread (ns, convention) |
-| --- | --- | --- | --- |
-| ET Enterprises 9214B | 3 | 45 | 2.2 (FWHM) |
-| Hamamatsu R11265U-100 | 1.3 | 5.8 | 0.27 (FWHM) |
-| Hamamatsu R11265U-20 | 1.3 | 5.8 | 0.27 (FWHM) |
-| Hamamatsu R11265U-200 | 1.3 | 5.8 | 0.27 (FWHM) |
-| Hamamatsu R11265U-300 | 1.3 | 5.8 | 0.27 (FWHM) |
-| Hamamatsu R1450 | 1.8 | 19 | 0.76 (FWHM) |
-| Hamamatsu R1828-01 | 1.3 | 28 | 0.55 (FWHM) |
-| Hamamatsu R2059 | 1.3 | 28 | 0.55 (FWHM) |
-| Hamamatsu R2083 | 0.8 | 16 | 0.37 (FWHM) |
-| Hamamatsu R329-02 | 2.6 | 48 | 1.1 (FWHM) |
-| Hamamatsu R3377 | 0.8 | 16 | 0.37 (FWHM) |
-| Hamamatsu R5320 | 0.7 | 10 | 0.16 (FWHM) |
-| Hamamatsu R7400U-06 | 0.78 | 5.4 | 0.28 (FWHM) |
-| Hamamatsu R9800 | 1 | 11 | 0.27 (FWHM) |
-| Photonis XP2020 | 1.5 | 30 | 0.25 (σ) |
-| Photonis XP2020Q | 1.5 | 30 | 0.25 (σ) |
+| Entry | Window | Window index / absorption tables (nm) | Film model | External QE table (nm) | Film n,k overlap (nm) | Rise (ns) | Transit (ns) | Transit-time spread (ns, convention) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ET Enterprises 9214B | 9214B borosilicate (n_d = 1.49, BOROFLOAT dispersion proxy) | 150–1060 / 150–1050 | KCsSb | 280.2–630 | 150–680 | 3 | 45 | 2.2 (FWHM) |
+| Hamamatsu R11265U-100 | Borosilicate glass (BOROFLOAT 33 optics) | 150–1060 / 150–1050 | KCsSb | 269.8–650 | 150–680 | 1.3 | 5.8 | 0.27 (FWHM) |
+| Hamamatsu R11265U-20 | Borosilicate glass (BOROFLOAT 33 optics) | 150–1060 / 150–1050 | S20 | 285–920 | 150–920 | 1.3 | 5.8 | 0.27 (FWHM) |
+| Hamamatsu R11265U-200 | Borosilicate glass (BOROFLOAT 33 optics) | 150–1060 / 150–1050 | KCsSb | 270–720.5 | 150–680 | 1.3 | 5.8 | 0.27 (FWHM) |
+| Hamamatsu R11265U-300 | Borosilicate glass (BOROFLOAT 33 optics) | 150–1060 / 150–1050 | RbCsSb | 269.8–700 | 150–680 | 1.3 | 5.8 | 0.27 (FWHM) |
+| Hamamatsu R1450 | Borosilicate glass (BOROFLOAT 33 optics) | 150–1060 / 150–1050 | KCsSb | 270.2–650 | 150–680 | 1.8 | 19 | 0.76 (FWHM) |
+| Hamamatsu R1828-01 | Borosilicate glass (BOROFLOAT 33 optics) | 150–1060 / 150–750 | KCsSb | 150–650 | 150–680 | 1.3 | 28 | 0.55 (FWHM) |
+| Hamamatsu R2059 | Suprasil 311 / 312 | 150–750 / 150–750 | KCsSb | 162–650 | 150–680 | 1.3 | 28 | 0.55 (FWHM) |
+| Hamamatsu R2083 | Borosilicate glass (BOROFLOAT 33 optics) | 150–1060 / 150–1050 | KCsSb | 259.8–710.9 | 150–680 | 0.8 | 16 | 0.37 (FWHM) |
+| Hamamatsu R329-02 | Borosilicate glass (BOROFLOAT 33 optics) | 150–1060 / 150–1050 | KCsSb | 292.1–650 | 150–680 | 2.6 | 48 | 1.1 (FWHM) |
+| Hamamatsu R3377 | Suprasil 311 / 312 | 150–750 / 150–750 | KCsSb | 150–750 | 150–680 | 0.8 | 16 | 0.37 (FWHM) |
+| Hamamatsu R5320 | Suprasil 311 / 312 | 150–750 / 150–750 | KCsSb | 162–650 | 150–680 | 0.7 | 10 | 0.16 (FWHM) |
+| Hamamatsu R7400U-06 | Suprasil 311 / 312 | 150–750 / 150–750 | KCsSb | 160–650 | 150–680 | 0.78 | 5.4 | 0.28 (FWHM) |
+| Hamamatsu R9800 | Borosilicate glass (BOROFLOAT 33 optics) | 150–1060 / 150–1050 | KCsSb | 297–650 | 150–680 | 1 | 11 | 0.27 (FWHM) |
+| Photonis XP2020 | Borosilicate glass (BOROFLOAT 33 optics) | 150–1060 / 150–1050 | KCsSb | 270–650 | 150–680 | 1.5 | 30 | 0.25 (σ) |
+| Photonis XP2020Q | Suprasil 311 / 312 | 150–750 / 150–750 | KCsSb | 161–650 | 150–680 | 1.5 | 30 | 0.25 (σ) |
 
 ## Digitizer presets
 

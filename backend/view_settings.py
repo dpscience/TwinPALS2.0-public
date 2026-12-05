@@ -52,7 +52,11 @@ class PreviewFilter(ViewModel):
 class DetectorInset(ViewModel):
     origin: Literal["all","scintillation","cherenkov","mixed"]="all"
     contributions: bool=False
-    tab: Literal['current','map','persistence','arrivals']='current'
+    wavelengthStage: Literal['incident','detected']='incident'
+    wavelengthRegion: int=Field(default=-1, ge=-1, le=3)
+    wavelengthPulse: int=Field(default=0, ge=0, le=3)
+    wavelengthReference: bool=False
+    tab: Literal['current','map','persistence','arrivals','wavelength']='current'
     detector: Literal['A','B']='A'
     primary: Literal['all','na22_prompt','na22_annihilation','co60_1173','co60_1332','bi207_gamma','bi207_associated']='all'
 

@@ -5,21 +5,23 @@
 import {api,ApiError} from './api';
 import type {PersistenceData} from './PersistencePlot';
 import type {CathodeData} from './CathodeMap';
+import type {WavelengthBank} from './wavelengthData';
 
 export type DensityBank={bins:number;processed_events?:Record<string,number>;maps:CathodeData[];persistence:PersistenceData[]};
 type Bank=DensityBank;
 
 // One prepared bank serves every inset selection. Permanent failures need a
 // new source/settings selection; transient connection failures back off.
-export function pollDensityBank(source:{paths?:string[];run_id?:string},bins:number,onData:(data:Bank)=>void,onError:(message:string)=>void){
- let stopped=false,since=0,delay=750,timer:ReturnType<typeof setTimeout>|undefined;
+export function pollDensityBank(source:{paths?:string[];run_id?:string},bins:number,onData:(data:Bank)=>void,onError:(message:string)=>void,onWavelength?:(data:WavelengthBank)=>void){
+ let stopped=false,since=0,wavelengthVersion='',delay=750,timer:ReturnType<typeof setTimeout>|undefined;
  const controller=new AbortController();
  const poll=async()=>{
   try{
-   const result=await api<{data:Bank|null;version:number}>('/m1/density-bank',{method:'POST',body:JSON.stringify({...source,bins,since}),signal:controller.signal});
+   const result=await api<{data:Bank|null;version:number;wavelength?:WavelengthBank;wavelength_version:string}>('/m1/density-bank',{method:'POST',body:JSON.stringify({...source,bins,since,wavelength_since:onWavelength?wavelengthVersion:undefined}),signal:controller.signal});
    if(stopped)return;
    onError('');delay=750;
    if(result.data){onData(result.data);since=result.version;}
+   if(result.wavelength && onWavelength){onWavelength(result.wavelength);wavelengthVersion=result.wavelength_version;}
   }catch(e){
    if(stopped)return;
    onError((e as Error).message);

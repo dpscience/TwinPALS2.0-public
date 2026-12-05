@@ -30,6 +30,20 @@ const {detectCurveImport,curveMetadata}=require('../src/curveText.ts');
 const {spectralMatch,photocathodeSpectrum}=require('../src/spectralMatch.ts');
 const {plotRanges}=require('../src/plotRange.ts');
 
+test('wavelength inset and report keep mixed-pulse glass photons separate from crystal emission references',()=>{
+ const {wavelengthCounts}=require('../src/wavelengthData.ts');
+ const emission=Array(401).fill(0);emission[78]=1;
+ const bank={prompt:{definition:{emission:[emission,emission],bin_nm:5,overflow_bin:400},legacy:false,
+  snapshot:{events:11,series:[[0,0,0,1,[[78,6]]],[0,3,0,1,[[78,4]]],[0,3,2,2,[[80,2]]],[1,3,2,2,[[80,7]]]]}}};
+ const mixed=wavelengthCounts(bank,'A','all','detected',3,-1,true);
+ assert.equal(mixed.values[0][78],4);assert.equal(mixed.values[1][80],2);
+ assert.equal(mixed.refs[0][78],4);assert.equal(mixed.events,11);
+ assert.equal(wavelengthCounts(bank,'A','prompt','incident',3,-1,false).values[0][78],6);
+ assert.equal(wavelengthCounts(bank,'B','all','detected',3,2,false).values[1][80],7);
+ const empty=wavelengthCounts(bank,'A','prompt','detected',1,2,true);
+ assert.ok(empty.ready);assert.ok([...empty.values,...empty.refs].every(row=>row.every(n=>n===0)));
+});
+
 test('constant material curves remain visible between their two endpoints',()=>{
  const s=[{points:[[150,80],[750,80]]}];
  const r=plotRanges(s,[],{x:[300,400],y:null});

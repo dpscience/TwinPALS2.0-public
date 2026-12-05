@@ -89,11 +89,15 @@ def resolve_film(entry, window, qe):
     escape = probability(inside,absorb_ref)
     outside_ref = forward if p['qe_reference_plane']=='external_tube' else 1.
     fallback = probability(np.ones(len(energies), dtype=bool),outside_ref)
+    # A reciprocal conversion can round adjacent energies to the same plotted wavelength.
+    wavelengths = HC_EV_NM / energies[inside][::-1]
+    wavelengths, indices = np.unique(wavelengths, return_index=True)
+    normal = np.column_stack((wavelengths, reflect[inside][::-1][indices], absorb[inside][::-1][indices],
+                              transmit[inside][::-1][indices]))
     return dict(n=curves['cathode_n'],k=curves['cathode_k'],thickness_nm=p['cathode_film_nm'],
                 escape=np.column_stack((energies[inside],escape)).tolist(),
                 fallback=np.column_stack((energies,fallback)).tolist(),
-                normal=[[float(HC_EV_NM/e),float(r),float(a),float(t)] for e,r,a,t in
-                        zip(energies[inside][::-1],reflect[inside][::-1],absorb[inside][::-1],transmit[inside][::-1])])
+                normal=normal.tolist())
 
 
 def normal_incidence_plot(entry):

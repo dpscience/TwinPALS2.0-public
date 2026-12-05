@@ -1,0 +1,101 @@
+---
+import { base } from '../site';
+---
+<section id="photocathode-coverage" class="optical-comparison" aria-labelledby="coverage-title" data-source={base+'catalogue-optics.json'}>
+  <h3 id="coverage-title">Scintillator light and photocathode coverage</h3>
+  <p class="oc-sub">Compare the light emitted by the scintillator with transmission through the PMT window and the tube’s external quantum efficiency (QE). The strip below identifies the sources for the photocathode film.</p>
+  <p class="oc-sub" data-status hidden>Loading factory spectra…</p>
+  <noscript>Enable JavaScript to compare spectra. The catalogue guide below lists the tabulated ranges.</noscript>
+  <div class="coverage-body" hidden>
+  <div class="viz-controls">
+    <label class="form-label">Scintillator emission<select class="form-select" data-emitter></select></label>
+    <label class="form-label">Photomultiplier<select class="form-select" data-tube></select></label>
+  </div>
+  <div class="so-stats">
+    <div><span class="text-small text-muted" data-mean-label>Emission-weighted QE</span><strong class="tabular-nums" data-mean></strong></div>
+    <div><span class="text-small text-muted">Emission within QE table</span><strong class="tabular-nums" data-coverage></strong></div>
+    <div><span class="text-small text-muted">Emission within film n,k table</span><strong class="tabular-nums" data-film></strong></div>
+  </div>
+  <div class="so-key text-small" role="group" aria-label="Spectrum legend">
+    <span><i class="so-em"></i><b data-em-key></b></span>
+    <span><i class="so-qe"></i><b data-qe-key></b></span>
+    <label><input type="checkbox" data-show-window checked><i class="so-window"></i><b data-window-key></b></label>
+  </div>
+  <svg data-plot role="img" aria-label="Scintillator emission and external tube QE with wavelength-aligned optical film source ranges"></svg>
+  <section aria-labelledby="so-cathode-legend">
+    <h4 id="so-cathode-legend" data-film-key></h4>
+    <p class="text-small text-muted">Each percentage is the share of emitted photons in that wavelength range.</p>
+    <ul data-shares class="so-shares text-small"></ul>
+  </section>
+  <div>
+    <label class="form-label">Inspect wavelength · <output data-nm class="tabular-nums"></output><input type="range" class="form-range" min="150" max="920" step="1" data-slider></label>
+    <div data-info class="text-small" aria-live="polite"></div>
+    <div data-links class="so-links text-small"></div>
+  </div>
+  <details><summary>References and calculation</summary><ol data-film-refs class="text-small"></ol><div data-method class="text-small"></div><div data-curve-refs class="so-links text-small"></div></details>
+  </div>
+</section>
+
+<script>
+  import { loadOptics } from './load-optics';
+  import { initCoverage } from './photocathode-coverage.js';
+  const root = document.getElementById('photocathode-coverage')!;
+  const status = root.querySelector<HTMLElement>('[data-status]')!;
+  status.hidden = false;
+  loadOptics(root, root.dataset.source!, data => {
+    root.querySelector<HTMLElement>('.coverage-body')!.hidden = false;
+    initCoverage(root, data);
+    status.hidden = true;
+  }).catch(() => {
+    root.querySelector<HTMLElement>('.coverage-body')!.hidden = true;
+    status.textContent = 'The spectra could not be loaded. Reload the page to try again.';
+  });
+</script>
+
+<style is:global>
+  #photocathode-coverage {  min-width:0 }
+  #photocathode-coverage .so-stats, #photocathode-coverage .so-key, #photocathode-coverage .so-links {display:flex;flex-wrap:wrap;gap:.4em 1.25em}
+  #photocathode-coverage .so-stats {gap:.5em 2em}
+  #photocathode-coverage .so-key :is(span,label) {display:inline-flex;align-items:center;gap:.45em}
+  #photocathode-coverage .so-key label {cursor:pointer}
+  #photocathode-coverage .so-key input {margin:0;accent-color:var(--viz-series-6)}
+  #photocathode-coverage .so-window {width:1.6em;border-top:3px dotted var(--viz-series-6)}
+  #photocathode-coverage .so-key b {font-weight:400}
+  #photocathode-coverage .so-em, #photocathode-coverage .so-qe {display:inline-block;width:1.6em;border-top:3px solid var(--viz-series-1)}
+  #photocathode-coverage .so-qe {border-top:2px dashed var(--viz-series-2)}
+  #photocathode-coverage [data-plot]{width:100%;height:218px;display:block;touch-action:pan-y}
+  #photocathode-coverage [data-plot] text{fill:var(--foreground);font-family:inherit}
+  #photocathode-coverage .so-shares {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12.5em),1fr));gap:.5em 1em;list-style:none;margin:.55em 0 0;padding:0}
+  #photocathode-coverage .so-shares li {display:grid;grid-template-columns:1.55em 1fr;gap:.12em .45em;align-items:baseline}
+  #photocathode-coverage .so-shares small {grid-column:2;font:inherit;color:var(--muted-foreground)}
+  #photocathode-coverage .so-cites {display:inline-flex;gap:.25em;margin-inline-start:.35em}
+  #photocathode-coverage [data-film-refs] {padding-inline-start:2em;overflow-wrap:anywhere}
+  #photocathode-coverage [data-film-refs] li + li {margin-top:.3em}
+  #photocathode-coverage .so-shares i {align-self:center;height:8px;color:var(--source-color);background:radial-gradient(circle,currentColor 2.6px,transparent 3px) center / 8px 8px repeat-x}
+  #photocathode-coverage .so-shares i[data-key=dft] {background:repeating-linear-gradient(120deg,transparent 0 3px,currentColor 3px 5px)}
+  #photocathode-coverage .so-shares i:is([data-key=join],[data-key=edge]) {height:0;background:none;border-top:2px dashed currentColor}
+  #photocathode-coverage .so-shares i[data-key=gap] {height:0;background:none;border-top:1px solid var(--border)}
+  #photocathode-coverage .so-links {margin-top:.35em;overflow-wrap:anywhere}
+  #photocathode-coverage [data-method] {margin-top:.4em}
+
+  #photocathode-coverage {
+    --viz-series-1:#245fae; --viz-series-2:#b45018; --viz-series-3:#398254;
+    --viz-series-4:#a8497b; --viz-series-5:#784da2; --viz-series-6:#12847b;
+    --border:var(--rule); --foreground:var(--ink); --muted-foreground:#4c6058;
+    scroll-margin-top:5rem;
+  }
+  #photocathode-coverage .coverage-body:not([hidden]) {display:grid;gap:1rem;margin-top:1rem}
+  #photocathode-coverage .viz-controls {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.65rem 1.25rem}
+  #photocathode-coverage .form-label {display:block;font-size:.92rem;font-weight:600}
+  #photocathode-coverage select {display:block;width:100%;font:inherit;padding:.45rem;margin-top:.25rem}
+  #photocathode-coverage .so-stats strong {display:block;font-size:1.3rem}
+  #photocathode-coverage .tabular-nums {font-variant-numeric:tabular-nums}
+  #photocathode-coverage h4 {margin:0;font-size:1.11rem}
+  #photocathode-coverage .text-small {font-size:.88rem}
+  #photocathode-coverage .text-muted {color:var(--muted-foreground)}
+  #photocathode-coverage svg text {font-size:12px}
+  #photocathode-coverage input[type=range] {display:block;width:100%;margin:.55rem 0;accent-color:#126b60}
+  #photocathode-coverage details {border-top:1px solid var(--rule);padding-top:.6rem}
+  #photocathode-coverage summary {cursor:pointer;font-weight:600}
+  #photocathode-coverage a {text-decoration:underline;text-underline-offset:.15em}
+</style>

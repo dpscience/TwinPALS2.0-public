@@ -6,6 +6,18 @@ end `.tpstream.part`. Only complete CRC-verified event pairs are analysed.
 
 ## Header and framing
 
+Streams recording optical wavelengths include a `wavelength` header with version 1,
+two unit-area crystal emission references and 5 nm bins. Index 400 collects wavelengths
+of 2000 nm and above. Optional CRC-framed `WLEN` JSON checkpoints contain a cumulative
+`events` row count and sparse series `[detector, stage, region, mechanism, [[bin, count], …]]`.
+A newer checkpoint replaces the previous one in that stream. Stage 0 counts first
+incidences per track and detector. Stages 1, 2 and 3 classify accepted photons by
+the whole detector pulse (pure scintillation, pure Cherenkov, mixed). Stage 4 counts
+Cherenkov photons generated in the selected detector crystal. Region 0 is crystal A,
+1 optical coupling, 2 PMT entrance glass, 3 other volumes and 4 crystal B. Mechanisms 1 and 2
+are scintillation and Cherenkov. Wavelength counters include all transported rows,
+before preview and minimum deposited-energy selections.
+
 The header is `TPSTRM07` (8 bytes), uint32 JSON length, then UTF-8 JSON (maximum
 64 MiB). It includes version 7, source role, run/stream IDs, the frozen M1 profile
 (version 8), canonical settings SHA-256, runtime material names, detector front

@@ -9,6 +9,8 @@ import type {PlotData} from './Plot';
 import {api,number} from './api';
 import {PersistencePlot} from './PersistencePlot';
 import {CathodeMap} from './CathodeMap';
+import {WavelengthSpectrum} from './WavelengthSpectrum';
+import type {WavelengthBank} from './wavelengthData';
 import {usePreference} from './Preferences';
 import {roleNames} from './Simulation';
 import {pollDensityBank} from './densityPolling';
@@ -27,6 +29,7 @@ export function DetectorInset({source,preview,bins,roles,revision,mode,scope='',
  const inset=useRef<HTMLDivElement>(null);
  const [eventPlots,setEventPlots]=useState<{event:EventRef;plots:EventPlots}|null>(null);
  const [bank,setBank]=useState<DensityBank|null>(null);
+ const [wavelength,setWavelength]=useState<WavelengthBank|null>(null);
  const map=bank?.bins===bins?bank.maps.find(v=>v.detector===detector&&v.primary===primary)??null:null;
  const density=bank?.bins===bins?bank.persistence.find(v=>v.detector===detector&&v.primary===primary&&(v.origin??'all')===(choice.origin??'all'))??null:null;
  const progress=processingProgress(processingStreams,primary);
@@ -45,14 +48,14 @@ export function DetectorInset({source,preview,bins,roles,revision,mode,scope='',
   observer.observe(element);
   return()=>{observer.disconnect();parent.style.removeProperty('--detector-inset-height');};
  },[]);
- useEffect(()=>{setEventPlots(null);setBank(null);},[key]);
+ useEffect(()=>{setEventPlots(null);setBank(null);setWavelength(null);},[key]);
 
  // Fetch a complete prepared bank independently of tab/filter choice. Changing
  // detector or ancestry is a local lookup, including the first visit to a tab.
  useEffect(()=>{
   setDensityError('');
-  return pollDensityBank(source,bins,setBank,setDensityError);
- },[key,bins]);
+  return pollDensityBank(source,bins,setBank,setDensityError,mode?undefined:setWavelength);
+ },[key,bins,mode]);
 
  useEffect(()=>{setEventPlots(null);},[scope]);
  // Load both event views together so changing tabs cannot pair different events.
@@ -92,6 +95,7 @@ export function DetectorInset({source,preview,bins,roles,revision,mode,scope='',
    <button title="Anode current of the selected preview event, including PMT transit time and TTS" className={tab==='current'?'active':''} onClick={()=>setChoice(v=>({...v,tab:'current'}))}>Anode I(t)</button>
    <button title="All charge-normalized anode pulses, overlaid without time alignment" className={tab==='persistence'?'active':''} onClick={()=>setChoice(v=>({...v,tab:'persistence'}))}>Persistence</button>
    <button title="Accumulated QE-accepted photocathode hit positions from all events" className={tab==='map'?'active':''} onClick={()=>setChoice(v=>({...v,tab:'map'}))}>Cathode map</button>
+   <button title="Photon wavelengths at the photocathode and after quantum-efficiency selection" className={tab==='wavelength'?'active':''} onClick={()=>setChoice(v=>({...v,tab:'wavelength'}))}>Wavelength</button>
   </nav>}
   <div className="inset-body">
   {!eventMode?<>
@@ -100,7 +104,7 @@ export function DetectorInset({source,preview,bins,roles,revision,mode,scope='',
     <select aria-label="Inset primary" title="Primary ancestry; includes all events, independently of the preview filter" value={primary} onChange={e=>setChoice(v=>({...v,primary:e.target.value}))}><option value="all">All primaries</option>{roles.map(r=><option key={r} value={r}>{roleNames[r]}</option>)}</select>
     {tab==='persistence'&&<select aria-label="Persistence origin" title="Whole anode pulses classified by accepted light: scintillation, Cherenkov, or both. All selections are prepared in the background." value={choice.origin??'all'} onChange={e=>setChoice(v=>({...v,origin:e.target.value}))}><option value="all">All origins</option><option value="scintillation">Scintillation</option><option value="cherenkov">Cherenkov</option><option value="mixed">Mixed</option></select>}
    </div>
-   {tab==='persistence'?<PersistencePlot activity={activity} data={density} busy={!error&&!densityError&&!density}/>:<CathodeMap activity={activity} data={map} busy={!error&&!densityError&&!map}/>}
+   {tab==='wavelength'?<WavelengthSpectrum bank={wavelength} detector={detector} primary={primary}/>:tab==='persistence'?<PersistencePlot activity={activity} data={density} busy={!error&&!densityError&&!density}/>:<CathodeMap activity={activity} data={map} busy={!error&&!densityError&&!map}/>}
   </>:<>
    <div className="event-origin-row">{visible?.plots.provenance?.map(p=><span key={p.detector} title={`${p.scintillation} scintillation + ${p.cherenkov} Cherenkov photoelectrons${p.births.length?' · '+p.births.map(b=>`${b.label}: ${b.photons}`).join(', '):''}`}><OriginBadge kind={p.kind}>{p.detector} · {p.kind==='none'?'No pulse':p.kind==='mixed'?'Mixed':p.kind==='cherenkov'?'Cherenkov':'Scintillation'}</OriginBadge></span>)}{tab==='current'&&<label title="Separate currents from accepted scintillation and Cherenkov photons; their sum equals the total detector current"><input type="checkbox" checked={components} onChange={e=>setComponents(e.target.checked)}/>Contributions</label>}</div>
    {visible?<Plot data={tab==='arrivals'?visible.plots.arrivals:components?{...visible.plots.pulse,series:visible.plots.contributions}:visible.plots.pulse} preview compact preferenceKey={tab==='arrivals'?'event-arrivals':'current-event'}/>:<div className="inset-empty" role="status">{busy&&<span className="spinner"/>}{preview?'Loading selected event…':'No retained event matches this selection'}</div>}

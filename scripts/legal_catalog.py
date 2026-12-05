@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from backend import __version__
 
-DATED = "2026-11-24"
+DATED = "2026-12-05"
 GEANT_PAGE = "https://geant4.web.cern.ch/download/11.4.0.html"
 GEANT_SOURCE = "https://codeload.github.com/Geant4/geant4/tar.gz/refs/tags/v11.4.0"
 GEANT_ARCHIVE = "geant4-v11.4.0.tar.gz"

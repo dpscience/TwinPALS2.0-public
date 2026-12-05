@@ -39,19 +39,25 @@ def _project(buffer, mapped, index, provenance, first, last):
     ends = event_at + EVENT_BYTES
     next_frame = analog[1:] - FRAME.size
     previews = []
-    # A native window ends after EVNT. Its optional TRAK belongs to that
-    # event even when the following APLS falls into the next window.
+    snapshot = None
+    # A native window ends after EVNT. Consume the following preview and
+    # wavelength checkpoint even when the next APLS starts another window.
     for j in [*np.flatnonzero(ends[:-1] != next_frame), len(rows)-1]:
         at = int(ends[j])
-        while at + FRAME.size <= len(mapped) and mapped[at:at+4].tobytes() == b'TRAK':
-            _, length, crc = FRAME.unpack_from(mapped, at)
+        while at + FRAME.size <= len(mapped) and mapped[at:at+4].tobytes() in (b'TRAK', b'WLEN'):
+            tag, length, crc = FRAME.unpack_from(mapped, at)
             end = at + FRAME.size + length
             if length > MAX_FRAME or end > len(mapped):
-                raise StreamError('Invalid trajectory frame length')
+                raise StreamError('Invalid optional frame length')
             data = mapped[at+FRAME.size:end].tobytes()
             if frame_crc32(data) != crc:
-                raise StreamError('Trajectory frame CRC mismatch')
+                raise StreamError('Optional frame CRC mismatch')
             event = first + int(j)
+            if tag == b'WLEN':
+                from .wavelength import read_snapshot
+                snapshot = read_snapshot(data, buffer.header, event + 1)
+                at = end
+                continue
             start = int(analog[j])
             pe = analog_payload(mapped[start:start+ANALOG_HEADER+PE_BYTES*int(totals[j])], event)
             tree = decode(mapped[int(prov[j, 0]):int(prov[j].sum())], event,
@@ -97,6 +103,8 @@ def _project(buffer, mapped, index, provenance, first, last):
             cloud.append_batch(*columns)
         buffer.previews.extend(previews[:max(0, 30000-len(buffer.previews))])
         buffer.loaded_bytes = int(ends[-1])
+        if snapshot is not None:
+            buffer.wavelength = snapshot
 
 
 def import_completed(store, buffer, workers):

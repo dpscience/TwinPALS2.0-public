@@ -40,6 +40,7 @@ import type {ReportPlot,DensityLayer} from './reportDensity';
 import type {CathodeData} from './CathodeMap';
 import type {PersistenceData} from './PersistencePlot';
 import {exportReport} from './report';
+import type {WavelengthBank} from './wavelengthData';
 import {usePreferences,usePreference} from './Preferences';
 import {useAutosave} from './useAutosave';
 export {metricNames,metricHelp,makePlot} from './analysisModel';
@@ -172,7 +173,9 @@ function Workbench(){
   const reportPlots:ReportPlot[]=[...all.filter(a=>a.available!==false).map(a=>({...makePlot(a,{...selection,basis:a.basis}),title:`${a.basis==='crystal'?'Crystal':'Anode'} · ${metricNames[a.metric]}`})),{title:'Cathode map',xLabel:'Local X (mm)',yLabel:'Local Y (mm)',series:[],density:maps,note:'QE-accepted hits from all events. Response cuts do not apply to spatial maps.'},{title:'Pulse persistence',xLabel:'Time after gamma emission (ns)',yLabel:'|I| / charge (1/ns)',series:[],density:persistence,note:'Each nonempty analog pulse has unit area. No time alignment; zero baseline omitted. Response cuts do not apply.'}];
   const recorded=all[0],header=recorded.streams[0]?.header;
   const image=assemblySnapshot(recorded.profile,(header?.pmt_snapshot as Entry[]|undefined)??[]);
-  exportReport(all[0].profile,reportPlots,{created_at:new Date().toISOString(),selection,streams:all[0].streams,complete:all.every(a=>a.complete),total_events:all[0].total_events},image?{title:'Detector assembly',alt:'Isometric view of the recorded detector assembly with channels A and B',src:image}:undefined);
+  const {wavelength}=await api<{wavelength:WavelengthBank|null}>('/m1/density-bank',{method:'POST',
+   body:JSON.stringify({...source,bins:selection.bins,wavelength_since:null})});
+  exportReport(all[0].profile,reportPlots,{created_at:new Date().toISOString(),selection,streams:all[0].streams,complete:all.every(a=>a.complete),total_events:all[0].total_events,wavelength,wavelengthSelection:prefs.values.detector_inset},image?{title:'Detector assembly',alt:'Isometric view of the recorded detector assembly with channels A and B',src:image}:undefined);
  });
  const entrySelector=(label:string,id:string,category:Entry['category'],onChange:(id:string)=>void)=><EntrySelector label={label} id={id} category={category} entries={entries} onChange={onChange}/>;
  const roles=analysisPaths.length?imported?.roles??[]:run?.streams.map(s=>s.role)??[];

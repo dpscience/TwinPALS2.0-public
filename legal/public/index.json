@@ -1,11 +1,11 @@
 {
-  "version": "2.0.4",
-  "reviewed": "2026-11-29",
+  "version": "2.0.5",
+  "reviewed": "2026-12-05",
   "components": [
     {
       "id": "twinpals",
       "name": "TwinPALS 2.0",
-      "version": "2.0.4",
+      "version": "2.0.5",
       "group": "Project",
       "license": "MIT",
       "note": "Copyright © 2026 Danny Petschke. The MIT license covers original TwinPALS code and documentation. The portable physics data and third-party components have individual terms. G4EMLOW 8.8 is restricted to Geant4 and non-commercial use.",
@@ -19,19 +19,19 @@
         {
           "label": "Project notices and scientific credit",
           "file": "texts/twinpals-2.txt",
-          "sha256": "e54c729c60041df6d75925b7edf7813a7b51672e27c31dd9f6f49fa037c3637c"
+          "sha256": "d6ba10aa45486992a487660e8830dfac45f6aec7fd7cae11ad426cdf59c0cbab"
         },
         {
           "label": "Software citation",
           "file": "texts/twinpals-3.txt",
-          "sha256": "68d7ab18e69f26aa406d92d2a9f546600cf08a3b0da536e9488cf9e3bef4868f"
+          "sha256": "20c33d9cf3137587a1df0c79014827feb62f2cee5dc306944dd1914c6b5f0638"
         }
       ]
     },
     {
       "id": "twinpals-mcp",
       "name": "TwinPALS 2.0 MCP server and observer",
-      "version": "2.0.4",
+      "version": "2.0.5",
       "group": "Project",
       "license": "MIT",
       "note": "TwinPALS implements the Model Context Protocol using JSON-RPC over standard input and output. The local study service, read-only observer, offline methods handbook and shared Windows notification-area helper and icon are original TwinPALS work covered by the project MIT license. The helper uses the Windows-installed .NET Framework and Windows Forms. Their system assemblies are provided by Windows.",
